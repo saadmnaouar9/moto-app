@@ -95,7 +95,7 @@ test('mileage never decreases when an older reading is added', async () => {
 
 test('zero-cost maintenance creates no expense', async () => {
   const [r] = await as(A, () => q(`insert into maintenance_records (user_id, motorcycle_id, service_type, title, performed_on, mileage, cost)
-     values ($1,$2,'inspection','Contrôle visuel','2025-02-01',5200,0) returning id`, [A, motoA]));
+     values ($1,$2,'general_service','Contrôle visuel','2025-02-01',5200,0) returning id`, [A, motoA]));
   assert.equal((await q('select 1 from expenses where source_id=$1', [r.id])).length, 0);
 });
 

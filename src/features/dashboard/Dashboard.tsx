@@ -84,7 +84,7 @@ export function Dashboard() {
         {section(5, <ActivityCard items={data.activity} />)}
         {section(6, <QuickActions actions={[
           { key: 'fuel', icon: QUICK_ICONS.fuel, label: t('dashboard.quickFuel') },
-          { key: 'maintenance', icon: QUICK_ICONS.maintenance, label: t('dashboard.quickMaintenance') },
+          { key: 'maintenance', icon: QUICK_ICONS.maintenance, label: t('dashboard.quickMaintenance'), onPress: () => router.push('/service/new') },
           { key: 'expense', icon: QUICK_ICONS.expense, label: t('dashboard.quickExpense') },
           { key: 'trip', icon: QUICK_ICONS.trip, label: t('dashboard.quickTrip') },
         ]} />)}

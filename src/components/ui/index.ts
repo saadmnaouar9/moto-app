@@ -20,3 +20,4 @@ export * from './BikeArt';
 export * from './FuelGauge';
 export * from './Sparkline';
 export * from './StackedBar';
+export * from './Chip';

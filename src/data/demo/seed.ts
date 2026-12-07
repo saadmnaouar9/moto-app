@@ -70,19 +70,21 @@ export function buildDemoData(today: Date = new Date()): DemoData {
   // ---- maintenance ----
   const m1 = motorcycles[0];
   const m2 = motorcycles[1];
-  const rec = (n: number, o: Omit<MaintenanceRecord, 'id' | 'receiptPath' | 'notes' | 'scheduleId'> & Partial<MaintenanceRecord>): MaintenanceRecord => ({
-    id: id('mnt', n), scheduleId: null, receiptPath: null, notes: null, ...o,
+  const rec = (n: number, o: Omit<MaintenanceRecord, 'id' | 'receiptPath' | 'notes' | 'scheduleId' | 'provider' | 'nextDueMileage' | 'nextDueOn'> & Partial<MaintenanceRecord>): MaintenanceRecord => ({
+    id: id('mnt', n), scheduleId: null, receiptPath: null, notes: null, provider: null, nextDueMileage: null, nextDueOn: null, ...o,
   });
   const maintenanceRecords: MaintenanceRecord[] = [
-    rec(1, { motorcycleId: m1.id, serviceType: 'oil_change', title: 'Vidange moteur 10W-40', performedOn: addDays(now, -170), mileage: m1.currentMileage - 4_300, cost: 420, notes: 'Huile Motul 7100 + filtre.', scheduleId: 'sch-001' }),
+    rec(1, { motorcycleId: m1.id, serviceType: 'oil_change', title: 'Vidange moteur 10W-40', performedOn: addDays(now, -170), mileage: m1.currentMileage - 4_300, cost: 420, notes: 'Huile Motul 7100 + filtre.', provider: 'Garage Moto Maarif', scheduleId: 'sch-001' }),
     rec(2, { motorcycleId: m1.id, serviceType: 'oil_filter', title: 'Filtre à huile', performedOn: addDays(now, -170), mileage: m1.currentMileage - 4_300, cost: 90, scheduleId: 'sch-002' }),
     rec(3, { motorcycleId: m1.id, serviceType: 'chain', title: 'Nettoyage et graissage chaîne', performedOn: addDays(now, -35), mileage: m1.currentMileage - 700, cost: 60, scheduleId: 'sch-004' }),
-    rec(4, { motorcycleId: m1.id, serviceType: 'tires', title: 'Pneus Michelin Road 6 (paire)', performedOn: addDays(now, -310), mileage: m1.currentMileage - 7_900, cost: 2_100, notes: 'Montage et équilibrage inclus.' }),
+    rec(4, { motorcycleId: m1.id, serviceType: 'tires', title: 'Pneus Michelin Road 6 (paire)', performedOn: addDays(now, -310), mileage: m1.currentMileage - 7_900, cost: 2_100, notes: 'Montage et équilibrage inclus.', provider: 'Pneus Casablanca' }),
     rec(5, { motorcycleId: m1.id, serviceType: 'brake_pads', title: 'Plaquettes avant', performedOn: addDays(now, -420), mileage: m1.currentMileage - 11_000, cost: 480, scheduleId: 'sch-003' }),
     rec(6, { motorcycleId: m1.id, serviceType: 'air_filter', title: 'Filtre à air', performedOn: addDays(now, -400), mileage: m1.currentMileage - 10_600, cost: 220 }),
     rec(7, { motorcycleId: m2.id, serviceType: 'oil_change', title: 'Vidange scooter', performedOn: addDays(now, -95), mileage: m2.currentMileage - 1_400, cost: 150, scheduleId: 'sch-005' }),
     rec(8, { motorcycleId: m2.id, serviceType: 'battery', title: 'Batterie 12V', performedOn: addDays(now, -260), mileage: m2.currentMileage - 2_900, cost: 380 }),
-    rec(9, { motorcycleId: m2.id, serviceType: 'inspection', title: 'Révision générale', performedOn: addDays(now, -200), mileage: m2.currentMileage - 2_400, cost: 300, notes: 'Courroie en bon état.' }),
+    rec(9, { motorcycleId: m2.id, serviceType: 'general_service', title: 'Révision générale', performedOn: addDays(now, -200), mileage: m2.currentMileage - 2_400, cost: 300, notes: 'Courroie en bon état.', provider: 'Atelier Scooter Guéliz' }),
+    rec(10, { motorcycleId: m1.id, serviceType: 'repair', title: 'Levier d’embrayage remplacé', performedOn: addDays(now, -60), mileage: m1.currentMileage - 1_500, cost: 650, notes: 'Levier tordu après une chute à l’arrêt.', provider: 'Garage Moto Maarif' }),
+    rec(11, { motorcycleId: m1.id, serviceType: 'brake_fluid', title: 'Liquide de frein', performedOn: addDays(now, -250), mileage: m1.currentMileage - 6_200, cost: 180, nextDueOn: addDays(now, 480), scheduleId: 'sch-006' }),
   ];
 
   const sch = (n: number, o: Omit<MaintenanceSchedule, 'id' | 'isActive'>): MaintenanceSchedule => ({ id: id('sch', n), isActive: true, ...o });
@@ -94,6 +96,8 @@ export function buildDemoData(today: Date = new Date()): DemoData {
     sch(3, { motorcycleId: m1.id, serviceType: 'brake_pads', title: 'Plaquettes de frein', intervalKm: 12_000, intervalDays: null, lastDoneMileage: m1.currentMileage - 11_000, lastDoneOn: addDays(now, -420), nextDueMileage: m1.currentMileage + 1_000, nextDueOn: null }),
     // Calendar-based, upcoming in 12 days.
     sch(4, { motorcycleId: m1.id, serviceType: 'chain', title: 'Graissage chaîne', intervalKm: 1_000, intervalDays: 47, lastDoneMileage: m1.currentMileage - 700, lastDoneOn: addDays(now, -35), nextDueMileage: m1.currentMileage + 300, nextDueOn: addDays(now, 12) }),
+    // Calendar-only reminder, created from a record's "next maintenance date" (interval = the gap the user chose).
+    sch(6, { motorcycleId: m1.id, serviceType: 'brake_fluid', title: 'Liquide de frein', intervalKm: null, intervalDays: 730, lastDoneMileage: m1.currentMileage - 6_200, lastDoneOn: addDays(now, -250), nextDueMileage: null, nextDueOn: addDays(now, 480) }),
     sch(5, { motorcycleId: m2.id, serviceType: 'oil_change', title: 'Vidange scooter', intervalKm: 3_000, intervalDays: 180, lastDoneMileage: m2.currentMileage - 1_400, lastDoneOn: addDays(now, -95), nextDueMileage: m2.currentMileage + 1_600, nextDueOn: addDays(now, 85) }),
   ];
 

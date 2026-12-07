@@ -30,12 +30,13 @@ export type PickResult =
   | { status: 'error' };
 
 /** Asks for permission, lets the user pick/take a photo, validates, then resizes + compresses to JPEG. */
-export async function pickMotorcyclePhoto(source: PickSource): Promise<PickResult> {
+export async function pickMotorcyclePhoto(source: PickSource, opts: { crop?: boolean } = {}): Promise<PickResult> {
   try {
     const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return { status: 'denied', source };
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [16, 10], quality: 1 };
-    const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    const crop = opts.crop ?? true; // receipts are kept uncropped so nothing on them is cut off
+    const pickerOpts: ImagePicker.ImagePickerOptions = crop ? { mediaTypes: ['images'], allowsEditing: true, aspect: [16, 10], quality: 1 } : { mediaTypes: ['images'], quality: 1 };
+    const res = source === 'camera' ? await ImagePicker.launchCameraAsync(pickerOpts) : await ImagePicker.launchImageLibraryAsync(pickerOpts);
     if (res.canceled || !res.assets?.[0]) return { status: 'cancelled' };
     const asset = res.assets[0];
     const check = validatePhotoAsset(asset);

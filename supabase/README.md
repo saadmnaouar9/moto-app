@@ -8,6 +8,8 @@ Migrations (apply in order with the Supabase CLI: `supabase db push`, or paste i
 | `20261207000002_triggers.sql` | new-user bootstrap, mileage tracking, fuel/maintenance → expenses mirroring, system document categories |
 | `20261207000003_rls.sql` | Row Level Security on every table |
 | `20261207000004_storage.sql` | private buckets `motorcycle-photos`, `receipts`, `documents` + per-user folder policies |
+| `20261207000005_motorcycle_notes.sql` | optional motorcycle `notes` |
+| `20261207000006_maintenance_module.sql` | 12 service categories, record `provider` / next-due mileage+date / receipt-in-own-folder CHECK, record→reminder same-motorcycle FK, repair expenses categorised as `repair` |
 
 ## Tests
 `npm run test:db` applies these exact files to an in-process Postgres (PGlite) with stubs for Supabase's `auth` /

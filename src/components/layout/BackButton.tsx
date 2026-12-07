@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { IconButton } from '@/components/ui/IconButton';
 
 /** Back arrow that mirrors in RTL and falls back to Home when there is no history (deep link / refresh). */
-export function BackButton({ onPress, fallback = '/' }: { onPress?: () => void; fallback?: '/' | '/garage' }) {
+export function BackButton({ onPress, fallback = '/' }: { onPress?: () => void; fallback?: '/' | '/garage' | '/maintenance' | '/service/history' | '/service/reminders' }) {
   const router = useRouter();
   const { t } = useTranslation();
   return (

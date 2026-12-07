@@ -2,7 +2,7 @@ import { toISODate } from './dates';
 import { recentActivity, type ActivityItem } from './activity';
 import { summarizeMonth, type MonthSummary } from './expenses';
 import { computeFuelStats, estimateRange, type FuelStats, type RangeEstimate } from './fuel';
-import { rankSchedules, type DueInfo } from './maintenance';
+import { rankSchedules, resolveSchedules, type DueInfo } from './maintenance';
 import type { Expense, FuelRecord, MaintenanceRecord, MaintenanceSchedule, Motorcycle, Trip } from './types';
 
 export interface DashboardInput {
@@ -31,7 +31,8 @@ export function buildDashboard(input: DashboardInput, today: Date = new Date()):
   const { motorcycle: m } = input;
   const todayIso = toISODate(today);
   const fuelStats = computeFuelStats(input.fuel);
-  const ranked = rankSchedules(input.schedules, m.currentMileage, todayIso);
+  // Reminders are evaluated against the latest linked service record, so editing/deleting a record updates this card.
+  const ranked = rankSchedules(resolveSchedules(input.schedules, input.maintenance), m.currentMileage, todayIso);
   return {
     fuelStats,
     range: estimateRange({ tankCapacityL: m.tankCapacityL, declaredLPer100: m.avgConsumptionL100, currentMileage: m.currentMileage, records: input.fuel, stats: fuelStats }),

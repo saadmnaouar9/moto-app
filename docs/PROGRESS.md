@@ -94,3 +94,49 @@ Screenshots: `docs/screenshots/phase3/`.
 - Purchase date is a masked text field, not a native date picker.
 - Arabic RTL still needs an app restart to apply.
 - Quick actions are disabled until Phases 4–7.
+
+---
+
+## Phase 4 — Maintenance management
+
+### Delivered
+**Records** (`/service/*`, the Maintenance tab stays at `/maintenance`): add, view, edit, delete (confirmation), search + category
+filter (accent/case-insensitive over title, notes, garage), scoped to the selected motorcycle. 12 categories (engine oil, oil filter,
+air filter, brake pads, brake fluid, tires, chain, battery, spark plug, general service, repair, custom). Fields: title, date, mileage,
+cost (MAD), notes, garage/provider, receipt image, next-maintenance mileage and/or date.
+
+**Reminders** (user-defined only: no manufacturer intervals or legal requirements are shipped): create/edit/pause/delete, intervals in
+km and/or days. Status = overdue / due soon (<=300 km or <=7 days, a display threshold, not an interval) / upcoming; completed work
+is the history. A reminder's live due point comes from the LATEST record linked to it, so editing or deleting a record is reflected
+everywhere without writing the reminder back. Entering "next maintenance" values on a record with no reminder creates one from the
+user's own gap (next − current). "Mark as done" opens the form preset with that reminder.
+
+**Maintenance screen**: overdue, upcoming, statistics (total, this year, average, cost/km, by category), recent history, add action.
+**Home dashboard**: the next-maintenance card now evaluates reminders against actual records; the "Entretien" quick action is live
+(fuel / expense / trip remain disabled until their phases).
+
+**Data**: migration `20261207000006` (see supabase/README.md). Expenses: still one mirrored row per record via DB trigger (demo
+repository mirrors the same rules); repairs become `repair` expenses; cost 0 removes it; delete removes it; edits update in place.
+Receipts: private `receipts` bucket, path must be inside the owner's folder (CHECK + storage policy), signed URLs for display.
+The saved row is written into the query cache before navigation, so the next screen never sees a stale list.
+
+### Verification
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | clean |
+| `expo lint` | clean (0 warnings) |
+| Jest | 269 tests / 13 suites (domain boundaries, CRUD, ownership, expense sync, service layer, forms, dashboard integration, screens in dark/light, fr/en/ar, empty/error states) |
+| `npm run test:db` (PGlite) | 28/28 (11 new: categories, boundaries, receipt folder, ownership isolation, same-motorcycle reminder link, expense sync incl. repair/zero/delete) |
+| Browser suite, dark+light (dev server, headless Chrome) | 104/104: auth protection of every `/service*` route, add (validation, receipt upload incl. non-image rejection, auto-reminder), detail, edit, delete + confirm, history search/filter/empty, reminders CRUD, mark-done → dashboard change, expense totals synced, bike switching, empty states, EN + AR |
+| Regression: Phase 2 navigation / Phase 3 garage browser suites | 68/68 and 68/68 |
+| Android export | succeeds |
+
+Screenshots: `docs/screenshots/phase4/`.
+
+### Not verified / known limits
+- Nothing ran against a real Supabase project (SupabaseRepository = mapper tests + PGlite schema tests only); no device/emulator run; screenshots are web renders; receipt upload exercised via the web file chooser against demo data, not real Storage.
+- Receipts are images only (JPEG/PNG/WebP); the bucket also allows PDF but the picker does not offer it.
+- Saving a record plus its auto-created reminder is two requests (rolled back best-effort on failure), not one DB transaction.
+- Deleting the only record linked to a reminder leaves the reminder with its stored values (delete it from Reminders if unwanted).
+- The "due soon" window (300 km / 7 days) is fixed, not user-configurable yet.
+- Dates are masked text fields, not native pickers. Arabic RTL layout still needs an app restart to apply.

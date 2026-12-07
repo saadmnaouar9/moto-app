@@ -131,7 +131,8 @@ describe('maintenance scheduling', () => {
     expect(rankSchedules(list, 20000, TODAY).map((d) => d.schedule.id)).toEqual(['od-big', 'od-small', 'soon', 'up']);
   });
   it('progress exceeds 1 when overdue', () => {
-    expect(evaluateSchedule(sch({ nextDueMileage: 19700 }), 20300, TODAY).progress).toBeCloseTo(1.075, 3);
+    // cycle = 16 000 -> 19 700 (3 700 km); driven 4 300 km of it
+    expect(evaluateSchedule(sch({ nextDueMileage: 19700 }), 20300, TODAY).progress).toBeCloseTo(4300 / 3700, 3);
   });
 });
 
@@ -162,7 +163,7 @@ describe('recentActivity', () => {
   it('merges, sorts newest first with a stable tie-break, and limits', () => {
     const items = recentActivity({
       fuel: [fuel(1, 1, 1, 1, true, '2026-12-01'), fuel(2, 2, 1, 1, true, '2026-12-05')],
-      maintenance: [{ id: 'm1', motorcycleId: 'm', scheduleId: null, serviceType: 'chain', title: 'x', performedOn: '2026-12-05', mileage: 1, cost: 1, notes: null, receiptPath: null }],
+      maintenance: [{ id: 'm1', motorcycleId: 'm', scheduleId: null, serviceType: 'chain', title: 'x', performedOn: '2026-12-05', mileage: 1, cost: 1, notes: null, receiptPath: null, provider: null, nextDueMileage: null, nextDueOn: null }],
       trips: [{ id: 't1', motorcycleId: 'm', title: 't', destination: null, startedOn: '2026-12-03', startOdometer: 0, endOdometer: 5, distanceKm: 5, trackedWithGps: false, notes: null, isFavorite: false }],
     }, 3);
     expect(items.map((i) => i.id)).toEqual(['m1', 'f2', 't1']);

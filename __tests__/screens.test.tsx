@@ -42,10 +42,12 @@ describe.each(['dark', 'light'] as const)('Dashboard screen (%s theme)', (theme)
     expect(screen.getByText('Données de démonstration')).toBeTruthy();
   });
 
-  it('quick actions are disabled placeholders, not dead buttons', async () => {
+  it('quick actions: maintenance is live; the others stay disabled placeholders (no dead buttons)', async () => {
     await mount(<Dashboard />);
     await screen.findByText('Actions rapides');
-    expect(screen.getAllByText('Bientôt').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByText('Bientôt')).toHaveLength(3); // fuel, expense, trip arrive in later phases
+    await fireEvent.press(screen.getByLabelText('Entretien'));
+    expect(mockPush).toHaveBeenCalledWith('/service/new');
   });
 
   it('shows a welcome empty state with a working call to action when there is no bike', async () => {

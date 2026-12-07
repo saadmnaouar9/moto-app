@@ -1,11 +1,13 @@
 /** Domain model. Mirrors the Supabase schema (camelCase). Dates are ISO strings: 'YYYY-MM-DD'. */
 
 export type ServiceType =
-  | 'oil_change' | 'oil_filter' | 'air_filter' | 'brake_pads' | 'tires'
-  | 'chain' | 'battery' | 'inspection' | 'custom';
+  | 'oil_change' | 'oil_filter' | 'air_filter' | 'brake_pads' | 'brake_fluid' | 'tires'
+  | 'chain' | 'battery' | 'spark_plug' | 'general_service' | 'repair' | 'custom';
 
+/** Display order of the category picker / filters. Matches the DB CHECK constraint. */
 export const SERVICE_TYPES: readonly ServiceType[] = [
-  'oil_change', 'oil_filter', 'air_filter', 'brake_pads', 'tires', 'chain', 'battery', 'inspection', 'custom',
+  'oil_change', 'oil_filter', 'air_filter', 'brake_pads', 'brake_fluid', 'tires', 'chain', 'battery', 'spark_plug',
+  'general_service', 'repair', 'custom',
 ];
 
 export type ExpenseCategory = 'fuel' | 'maintenance' | 'repair' | 'insurance' | 'registration' | 'equipment' | 'other';
@@ -42,8 +44,15 @@ export interface MaintenanceRecord {
   mileage: number;
   cost: number;
   notes: string | null;
+  /** Garage / workshop / person who did the work. */
+  provider: string | null;
+  /** Receipt image in the private 'receipts' bucket (or a local URI in demo mode). */
   receiptPath: string | null;
+  /** The user's own "next service" for this record (both optional). */
+  nextDueMileage: number | null;
+  nextDueOn: string | null;
 }
+export type MaintenanceInput = Omit<MaintenanceRecord, 'id'>;
 
 export interface MaintenanceSchedule {
   id: string;
@@ -58,6 +67,7 @@ export interface MaintenanceSchedule {
   nextDueOn: string | null;
   isActive: boolean;
 }
+export type ScheduleInput = Omit<MaintenanceSchedule, 'id'>;
 
 export interface FuelRecord {
   id: string;

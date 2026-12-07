@@ -1,4 +1,4 @@
-import type { Expense, FuelRecord, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, Trip } from '@/domain/types';
+import type { Expense, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
 import { RepoError } from '@/data/repository';
 
 type Row = Record<string, unknown>;
@@ -33,7 +33,27 @@ export const rowToFuel = (r: Row): FuelRecord => ({
 export const rowToMaintenance = (r: Row): MaintenanceRecord => ({
   id: str(r.id), motorcycleId: str(r.motorcycle_id), scheduleId: strOrNull(r.schedule_id), serviceType: str(r.service_type) as MaintenanceRecord['serviceType'],
   title: str(r.title), performedOn: str(r.performed_on), mileage: num(r.mileage), cost: num(r.cost), notes: strOrNull(r.notes), receiptPath: strOrNull(r.receipt_path),
+  provider: strOrNull(r.provider), nextDueMileage: numOrNull(r.next_due_mileage), nextDueOn: strOrNull(r.next_due_on),
 });
+export function maintenanceToRow(p: Partial<MaintenanceInput>): Row {
+  const m: [keyof MaintenanceInput, string][] = [
+    ['motorcycleId', 'motorcycle_id'], ['scheduleId', 'schedule_id'], ['serviceType', 'service_type'], ['title', 'title'], ['performedOn', 'performed_on'],
+    ['mileage', 'mileage'], ['cost', 'cost'], ['notes', 'notes'], ['provider', 'provider'], ['receiptPath', 'receipt_path'],
+    ['nextDueMileage', 'next_due_mileage'], ['nextDueOn', 'next_due_on'],
+  ];
+  const out: Row = {};
+  for (const [k, col] of m) if (k in p) out[col] = p[k];
+  return out;
+}
+export function scheduleToRow(p: Partial<ScheduleInput>): Row {
+  const m: [keyof ScheduleInput, string][] = [
+    ['motorcycleId', 'motorcycle_id'], ['serviceType', 'service_type'], ['title', 'title'], ['intervalKm', 'interval_km'], ['intervalDays', 'interval_days'],
+    ['lastDoneMileage', 'last_done_mileage'], ['lastDoneOn', 'last_done_on'], ['nextDueMileage', 'next_due_mileage'], ['nextDueOn', 'next_due_on'], ['isActive', 'is_active'],
+  ];
+  const out: Row = {};
+  for (const [k, col] of m) if (k in p) out[col] = p[k];
+  return out;
+}
 export const rowToSchedule = (r: Row): MaintenanceSchedule => ({
   id: str(r.id), motorcycleId: str(r.motorcycle_id), serviceType: str(r.service_type) as MaintenanceSchedule['serviceType'], title: str(r.title),
   intervalKm: numOrNull(r.interval_km), intervalDays: numOrNull(r.interval_days), lastDoneMileage: numOrNull(r.last_done_mileage),
@@ -55,7 +75,7 @@ export function mapDbError(e: unknown): RepoError {
   const err = (e ?? {}) as { code?: string; message?: string; details?: string; name?: string; status?: number };
   const text = `${err.message ?? ''} ${err.details ?? ''}`.toLowerCase();
   if (err.code === '23505') return new RepoError('duplicate_registration');
-  if (err.code === '23514' || err.code === '22P02' || err.code === '22003') return new RepoError('invalid_data');
+  if (err.code === '23514' || err.code === '23503' || err.code === '22P02' || err.code === '22003') return new RepoError('invalid_data');
   if (err.code === 'PGRST116') return new RepoError('not_found');
   if (err.code === '42501' || err.status === 401 || err.status === 403 || text.includes('row-level security') || text.includes('jwt')) return new RepoError('unauthorized');
   if (text.includes('failed to fetch') || text.includes('network') || err.name === 'TypeError') return new RepoError('network');

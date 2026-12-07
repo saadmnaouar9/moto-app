@@ -30,6 +30,7 @@ function ThemedStack() {
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
           <Stack.Screen name="garage" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="service" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="design-system" options={{ animation: 'slide_from_right' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

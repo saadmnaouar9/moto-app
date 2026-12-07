@@ -1,9 +1,10 @@
 import { RepoError, type Repository } from '@/data/repository';
 import { supabase } from '@/lib/supabase';
-import type { MotorcycleInput } from '@/domain/types';
-import { mapDbError, motorcycleToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
+import type { MaintenanceInput, MotorcycleInput, ScheduleInput } from '@/domain/types';
+import { mapDbError, maintenanceToRow, motorcycleToRow, scheduleToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
 
 const PHOTO_BUCKET = 'motorcycle-photos';
+const RECEIPT_BUCKET = 'receipts';
 const SIGNED_URL_TTL = 60 * 60;
 const LIMIT = 1000;
 
@@ -71,6 +72,51 @@ export class SupabaseRepository implements Repository {
     const rows = await this.run(() => this.db.from('trips').select('*').eq('motorcycle_id', id).order('started_on', { ascending: false }).limit(LIMIT));
     return (rows ?? []).map(rowToTrip);
   }
+  async createMaintenance(input: MaintenanceInput) {
+    const row = await this.run(() => this.db.from('maintenance_records').insert({ ...maintenanceToRow(input), user_id: this.userId }).select().single());
+    return rowToMaintenance(this.one(row));
+  }
+  async updateMaintenance(id: string, patch: Partial<MaintenanceInput>) {
+    const row = await this.run(() => this.db.from('maintenance_records').update(maintenanceToRow(patch)).eq('id', id).select().single());
+    return rowToMaintenance(this.one(row));
+  }
+  async deleteMaintenance(id: string) {
+    const rows = await this.run(() => this.db.from('maintenance_records').delete().eq('id', id).select('id'));
+    if (!rows || (rows as unknown[]).length === 0) throw new RepoError('not_found');
+  }
+  async createSchedule(input: ScheduleInput) {
+    const row = await this.run(() => this.db.from('maintenance_schedules').insert({ ...scheduleToRow(input), user_id: this.userId }).select().single());
+    return rowToSchedule(this.one(row));
+  }
+  async updateSchedule(id: string, patch: Partial<ScheduleInput>) {
+    const row = await this.run(() => this.db.from('maintenance_schedules').update(scheduleToRow(patch)).eq('id', id).select().single());
+    return rowToSchedule(this.one(row));
+  }
+  async deleteSchedule(id: string) {
+    const rows = await this.run(() => this.db.from('maintenance_schedules').delete().eq('id', id).select('id'));
+    if (!rows || (rows as unknown[]).length === 0) throw new RepoError('not_found');
+  }
+
+  async uploadReceipt(localUri: string) {
+    try {
+      const buf = await (await fetch(localUri)).arrayBuffer();
+      const path = `${this.userId}/receipt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`; // first folder = user id (storage RLS + CHECK)
+      const { error } = await this.db.storage.from(RECEIPT_BUCKET).upload(path, buf, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw error;
+      return path;
+    } catch (e) {
+      throw mapDbError(e);
+    }
+  }
+  async removeReceipt(path: string) {
+    if (!path.startsWith(`${this.userId}/`)) return;
+    await this.db.storage.from(RECEIPT_BUCKET).remove([path]);
+  }
+  async resolveReceiptUrl(path: string) {
+    const { data, error } = await this.db.storage.from(RECEIPT_BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
+    return error ? null : data.signedUrl;
+  }
+
   async listExpenses() {
     const rows = await this.run(() => this.db.from('expenses').select('*').order('spent_on', { ascending: false }).limit(LIMIT));
     return (rows ?? []).map(rowToExpense);

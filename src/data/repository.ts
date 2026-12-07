@@ -1,4 +1,4 @@
-import type { Expense, FuelRecord, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, Trip } from '@/domain/types';
+import type { Expense, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
 
 export type RepoErrorCode = 'duplicate_registration' | 'invalid_data' | 'not_found' | 'network' | 'unauthorized' | 'unknown';
 
@@ -26,6 +26,19 @@ export interface Repository {
   listMaintenance(motorcycleId: string): Promise<MaintenanceRecord[]>;
   listSchedules(motorcycleId: string): Promise<MaintenanceSchedule[]>;
   listTrips(motorcycleId: string): Promise<Trip[]>;
+
+  /** Creating / editing / deleting a record keeps its mirrored expense and the motorcycle's odometer in step (DB triggers; same rules in demo). */
+  createMaintenance(input: MaintenanceInput): Promise<MaintenanceRecord>;
+  updateMaintenance(id: string, patch: Partial<MaintenanceInput>): Promise<MaintenanceRecord>;
+  deleteMaintenance(id: string): Promise<void>;
+  createSchedule(input: ScheduleInput): Promise<MaintenanceSchedule>;
+  updateSchedule(id: string, patch: Partial<ScheduleInput>): Promise<MaintenanceSchedule>;
+  /** Records that pointed at it stay; their link is cleared. */
+  deleteSchedule(id: string): Promise<void>;
+  /** Receipt images live in the private 'receipts' bucket under the user's own folder. */
+  uploadReceipt(localUri: string): Promise<string>;
+  removeReceipt(path: string): Promise<void>;
+  resolveReceiptUrl(path: string): Promise<string | null>;
   /** All of the user's expenses (the dashboard filters by motorcycle). */
   listExpenses(): Promise<Expense[]>;
 
@@ -50,4 +63,30 @@ export function validateMotorcycleInput(i: Partial<MotorcycleInput>): void {
   if (i.tankCapacityL != null && !(i.tankCapacityL > 0 && i.tankCapacityL <= 99)) bad('tank');
   if (i.avgConsumptionL100 != null && !(i.avgConsumptionL100 > 0 && i.avgConsumptionL100 <= 99)) bad('consumption');
   if (i.notes != null && i.notes.length > 1000) bad('notes');
+}
+
+/** Same rules as the maintenance CHECK constraints (see migration 0006), so demo mode rejects what production would. */
+export function validateMaintenanceInput(i: Partial<MaintenanceInput>, ctx: { mileage?: number; performedOn?: string } = {}): void {
+  const bad = (m: string): never => {
+    throw new RepoError('invalid_data', m);
+  };
+  if (i.title !== undefined && (i.title.trim().length < 1 || i.title.length > 100)) bad('title');
+  if (i.mileage !== undefined && (!Number.isInteger(i.mileage) || i.mileage < 0)) bad('mileage');
+  if (i.cost !== undefined && !(i.cost >= 0 && i.cost < 100_000_000)) bad('cost');
+  if (i.notes != null && i.notes.length > 2000) bad('notes');
+  if (i.provider != null && (i.provider.length < 1 || i.provider.length > 100)) bad('provider');
+  if (i.performedOn !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(i.performedOn)) bad('date');
+  const mileage = i.mileage ?? ctx.mileage;
+  const on = i.performedOn ?? ctx.performedOn;
+  if (i.nextDueMileage != null && (!Number.isInteger(i.nextDueMileage) || i.nextDueMileage < 0 || (mileage !== undefined && i.nextDueMileage <= mileage))) bad('nextDueMileage');
+  if (i.nextDueOn != null && (!/^\d{4}-\d{2}-\d{2}$/.test(i.nextDueOn) || (on !== undefined && i.nextDueOn <= on))) bad('nextDueOn');
+}
+
+export function validateScheduleInput(i: Partial<ScheduleInput>): void {
+  const bad = (m: string): never => {
+    throw new RepoError('invalid_data', m);
+  };
+  if (i.title !== undefined && (i.title.trim().length < 1 || i.title.length > 100)) bad('title');
+  if (i.intervalKm != null && (!Number.isInteger(i.intervalKm) || i.intervalKm <= 0)) bad('intervalKm');
+  if (i.intervalDays != null && (!Number.isInteger(i.intervalDays) || i.intervalDays <= 0)) bad('intervalDays');
 }
