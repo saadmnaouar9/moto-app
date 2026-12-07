@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
-import { Fuel, Receipt, Route, TrendingDown, TrendingUp, Wrench, type LucideIcon } from 'lucide-react-native';
+import { Fuel, Navigation, Plus, Receipt, Route, TrendingDown, TrendingUp, Wrench, type LucideIcon } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { Button } from '@/components/ui/Button';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { FuelGauge } from '@/components/ui/FuelGauge';
@@ -308,6 +309,40 @@ function FillMark({ full }: { full: boolean }) {
     <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: full ? colors.accentSoft : colors.warningSoft, borderWidth: full ? 0 : 1.5, borderStyle: 'dashed', borderColor: colors.warning, alignItems: 'center', justifyContent: 'center' }}>
       <Icon icon={Fuel} size={20} tone={full ? 'accent' : 'warning'} />
     </View>
+  );
+}
+
+/* ---------- Trips ---------- */
+export function TripsCard({ data }: { data: Dashboard }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const router = useRouter();
+  const { tripMonth, recentTrips, tripCount } = data;
+  return (
+    <Card testID="dashboard-trips" style={{ gap: spacing.md }}>
+      <SectionHeader title={t('trips.dash.month')} actionLabel={tripCount > 0 ? t('trips.dash.open') : undefined} onAction={() => router.push('/trips')} />
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <Text variant="numeric" testID="dashboard-trips-km" style={{ fontSize: 28, lineHeight: 34 }}>{f.km(tripMonth.km)}</Text>
+        <Text variant="caption" tone="secondary" testID="dashboard-trips-count">{tripMonth.count > 0 ? t('trips.dash.count', { count: tripMonth.count }) : t('trips.dash.empty')}</Text>
+      </View>
+      {recentTrips.length === 0 ? (
+        <Text variant="caption" tone="secondary">{t('trips.dash.noneBody')}</Text>
+      ) : recentTrips.map((tr) => (
+        <PressableScale key={tr.id} haptic="tap" scaleTo={0.99} onPress={() => router.push({ pathname: '/trip/[id]', params: { id: tr.id } })} accessibilityLabel={`${tr.title}, ${f.km(tr.distanceKm)}, ${f.date(tr.startedOn)}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }} testID={`dashboard-trip-${tr.id}`}>
+          <IconBubble icon={Route} tone="success" />
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>{tr.title}</Text>
+            <Text variant="caption" tone="secondary" numberOfLines={1}>{f.date(tr.startedOn)}</Text>
+          </View>
+          <Text variant="bodyStrong">{f.km(tr.distanceKm)}</Text>
+        </PressableScale>
+      ))}
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        <View style={{ flex: 1 }}><Button label={t('trips.dash.start')} icon={Navigation} variant="secondary" onPress={() => router.push('/trip/track')} /></View>
+        <View style={{ flex: 1 }}><Button label={t('trips.dash.add')} icon={Plus} variant="secondary" onPress={() => router.push('/trip/new')} /></View>
+      </View>
+    </Card>
   );
 }
 

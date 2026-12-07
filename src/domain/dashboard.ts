@@ -3,6 +3,7 @@ import { recentActivity, type ActivityItem } from './activity';
 import { summarizeMonth, type MonthSummary } from './expenses';
 import { computeFuelStats, estimateRange, type FuelStats, type RangeEstimate } from './fuel';
 import { daysSinceLastFill, sortFuel, summarizeFuelPeriod, type FuelPeriodSummary } from './fuelAnalysis';
+import { sortTrips, tripStats } from './trips';
 import { rankSchedules, resolveSchedules, type DueInfo } from './maintenance';
 import type { Expense, FuelRecord, MaintenanceRecord, MaintenanceSchedule, Motorcycle, Trip } from './types';
 
@@ -28,6 +29,10 @@ export interface Dashboard {
   overdueCount: number;
   dueSoonCount: number;
   month: MonthSummary;
+  /** This calendar month's trips and the newest ones, from the real trip records. */
+  tripMonth: { km: number; count: number };
+  recentTrips: Trip[];
+  tripCount: number;
   activity: ActivityItem[];
   hasAnyData: boolean;
 }
@@ -49,6 +54,9 @@ export function buildDashboard(input: DashboardInput, today: Date = new Date()):
     overdueCount: ranked.filter((d) => d.status === 'overdue').length,
     dueSoonCount: ranked.filter((d) => d.status === 'dueSoon').length,
     month: summarizeMonth(input.expenses, m.id, todayIso),
+    tripMonth: { km: tripStats(input.trips, todayIso).monthKm, count: tripStats(input.trips, todayIso).monthCount },
+    recentTrips: sortTrips(input.trips).slice(0, 3),
+    tripCount: input.trips.length,
     activity: recentActivity({ fuel: input.fuel, maintenance: input.maintenance, trips: input.trips }),
     hasAnyData: input.fuel.length + input.maintenance.length + input.trips.length + input.expenses.length + input.schedules.length > 0,
   };

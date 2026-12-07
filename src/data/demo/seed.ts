@@ -1,6 +1,7 @@
 import { addDays, toISODate } from '@/domain/dates';
+import { routeDistanceKm } from '@/domain/trips';
 import type {
-  DemoData, DocumentCategory, Expense, FuelRecord, MaintenanceRecord, MaintenanceSchedule, MotoDocument, Motorcycle, Trip,
+  DemoData, DocumentCategory, Expense, FuelRecord, MaintenanceRecord, MaintenanceSchedule, MotoDocument, Motorcycle, RoutePoint, Trip,
 } from '@/domain/types';
 
 /** Deterministic PRNG so the demo data is stable between launches (and testable). */
@@ -103,16 +104,23 @@ export function buildDemoData(today: Date = new Date()): DemoData {
   ];
 
   // ---- trips ----
-  const t = (n: number, o: Omit<Trip, 'id' | 'distanceKm' | 'trackedWithGps' | 'notes' | 'isFavorite'> & Partial<Trip>): Trip => ({
-    id: id('trip', n), trackedWithGps: false, notes: null, isFavorite: false, distanceKm: o.endOdometer - o.startOdometer, ...o,
+  const t = (n: number, o: Partial<Trip> & Pick<Trip, 'motorcycleId' | 'title' | 'startedOn' | 'startOdometer' | 'endOdometer'>): Trip => ({
+    id: id('trip', n), tripType: 'personal', startLocation: null, endLocation: null, destination: null, startedTime: null, endedOn: null, endedTime: null,
+    trackedWithGps: false, gpsDistanceKm: null, route: null, notes: null, isFavorite: false, distanceKm: o.endOdometer - o.startOdometer, ...o,
   });
   const o1 = m1.currentMileage;
+  // A demo-only recorded route (a gentle curve along the Casablanca coast); its distance is computed from the points, not typed in.
+  const demoRoute: RoutePoint[] = Array.from({ length: 60 }, (_, i) => {
+    const k = i / 59;
+    return { lat: 33.56 + 0.04 * k + 0.004 * Math.sin(k * 9), lng: -7.78 + 0.18 * k, t: today.getTime() - 9 * 86_400_000 + i * 60_000, seg: 0 };
+  });
+  const demoGpsKm = Math.round(routeDistanceKm(demoRoute) * 100) / 100;
   const trips: Trip[] = [
-    t(1, { motorcycleId: m1.id, title: 'Casablanca → Marrakech', destination: 'Marrakech', startedOn: addDays(now, -22), startOdometer: o1 - 920, endOdometer: o1 - 470, isFavorite: true, notes: 'Autoroute A7, pause à Settat.' }),
-    t(2, { motorcycleId: m1.id, title: 'Retour Marrakech → Casablanca', destination: 'Casablanca', startedOn: addDays(now, -20), startOdometer: o1 - 470, endOdometer: o1 - 20 }),
-    t(3, { motorcycleId: m1.id, title: 'Corniche Aïn Diab', destination: 'Casablanca', startedOn: addDays(now, -9), startOdometer: o1 - 20, endOdometer: o1, trackedWithGps: true }),
-    t(4, { motorcycleId: m1.id, title: 'Casablanca → Essaouira', destination: 'Essaouira', startedOn: addDays(now, -75), startOdometer: o1 - 1_900, endOdometer: o1 - 1_450, isFavorite: true, notes: 'Route côtière, vent fort après Safi.' }),
-    t(5, { motorcycleId: m2.id, title: 'Trajet quotidien — Guéliz', destination: 'Marrakech', startedOn: addDays(now, -3), startOdometer: m2.currentMileage - 24, endOdometer: m2.currentMileage - 4 }),
+    t(1, { motorcycleId: m1.id, title: 'Casablanca → Marrakech', tripType: 'touring', startLocation: 'Casablanca', endLocation: 'Marrakech', destination: 'Marrakech', startedOn: addDays(now, -22), startedTime: '08:30', endedOn: addDays(now, -22), endedTime: '13:10', startOdometer: o1 - 920, endOdometer: o1 - 470, isFavorite: true, notes: 'Autoroute A7, pause à Settat.' }),
+    t(2, { motorcycleId: m1.id, title: 'Retour Marrakech → Casablanca', tripType: 'touring', startLocation: 'Marrakech', endLocation: 'Casablanca', destination: 'Casablanca', startedOn: addDays(now, -20), startedTime: '16:00', endedOn: addDays(now, -20), endedTime: '20:25', startOdometer: o1 - 470, endOdometer: o1 - 20 }),
+    t(3, { motorcycleId: m1.id, title: 'Corniche Aïn Diab', tripType: 'other', startLocation: 'Casablanca', endLocation: 'Casablanca', destination: 'Casablanca', startedOn: addDays(now, -9), startedTime: '18:00', endedOn: addDays(now, -9), endedTime: '19:00', startOdometer: o1 - 20, endOdometer: o1, trackedWithGps: true, gpsDistanceKm: demoGpsKm, route: demoRoute }),
+    t(4, { motorcycleId: m1.id, title: 'Casablanca → Essaouira', tripType: 'touring', startLocation: 'Casablanca', endLocation: 'Essaouira', destination: 'Essaouira', startedOn: addDays(now, -75), startedTime: '07:45', endedOn: addDays(now, -75), endedTime: '12:30', startOdometer: o1 - 1_900, endOdometer: o1 - 1_450, isFavorite: true, notes: 'Route côtière, vent fort après Safi.' }),
+    t(5, { motorcycleId: m2.id, title: 'Trajet quotidien — Guéliz', tripType: 'commuting', startLocation: 'Domicile', endLocation: 'Bureau', destination: 'Marrakech', startedOn: addDays(now, -3), startedTime: '08:10', endedOn: addDays(now, -3), endedTime: '08:40', startOdometer: m2.currentMileage - 24, endOdometer: m2.currentMileage - 4 }),
   ];
 
   // ---- expenses (mirrors the DB triggers + manual entries) ----

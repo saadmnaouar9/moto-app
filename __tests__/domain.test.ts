@@ -164,7 +164,7 @@ describe('recentActivity', () => {
     const items = recentActivity({
       fuel: [fuel(1, 1, 1, 1, true, '2026-12-01'), fuel(2, 2, 1, 1, true, '2026-12-05')],
       maintenance: [{ id: 'm1', motorcycleId: 'm', scheduleId: null, serviceType: 'chain', title: 'x', performedOn: '2026-12-05', mileage: 1, cost: 1, notes: null, receiptPath: null, provider: null, nextDueMileage: null, nextDueOn: null }],
-      trips: [{ id: 't1', motorcycleId: 'm', title: 't', destination: null, startedOn: '2026-12-03', startOdometer: 0, endOdometer: 5, distanceKm: 5, trackedWithGps: false, notes: null, isFavorite: false }],
+      trips: [{ id: 't1', motorcycleId: 'm', title: 't', tripType: 'personal', startLocation: null, endLocation: null, startedTime: null, endedOn: null, endedTime: null, gpsDistanceKm: null, route: null, destination: null, startedOn: '2026-12-03', startOdometer: 0, endOdometer: 5, distanceKm: 5, trackedWithGps: false, notes: null, isFavorite: false }],
     }, 3);
     expect(items.map((i) => i.id)).toEqual(['m1', 'f2', 't1']);
   });

@@ -1,7 +1,7 @@
 import { RepoError, type Repository } from '@/data/repository';
 import { supabase } from '@/lib/supabase';
-import type { FuelInput, MaintenanceInput, MotorcycleInput, ScheduleInput } from '@/domain/types';
-import { mapDbError, fuelToRow, maintenanceToRow, motorcycleToRow, scheduleToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
+import type { FuelInput, MaintenanceInput, MotorcycleInput, ScheduleInput, TripInput } from '@/domain/types';
+import { mapDbError, fuelToRow, maintenanceToRow, motorcycleToRow, scheduleToRow, tripToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
 
 const PHOTO_BUCKET = 'motorcycle-photos';
 const RECEIPT_BUCKET = 'receipts';
@@ -83,6 +83,18 @@ export class SupabaseRepository implements Repository {
   async listTrips(id: string) {
     const rows = await this.run(() => this.db.from('trips').select('*').eq('motorcycle_id', id).order('started_on', { ascending: false }).limit(LIMIT));
     return (rows ?? []).map(rowToTrip);
+  }
+  async createTrip(input: TripInput) {
+    const row = await this.run(() => this.db.from('trips').insert({ ...tripToRow(input), user_id: this.userId }).select().single());
+    return rowToTrip(this.one(row));
+  }
+  async updateTrip(id: string, patch: Partial<TripInput>) {
+    const row = await this.run(() => this.db.from('trips').update(tripToRow(patch)).eq('id', id).select().single());
+    return rowToTrip(this.one(row));
+  }
+  async deleteTrip(id: string) {
+    const rows = await this.run(() => this.db.from('trips').delete().eq('id', id).select('id'));
+    if (!rows || (rows as unknown[]).length === 0) throw new RepoError('not_found');
   }
   async createMaintenance(input: MaintenanceInput) {
     const row = await this.run(() => this.db.from('maintenance_records').insert({ ...maintenanceToRow(input), user_id: this.userId }).select().single());

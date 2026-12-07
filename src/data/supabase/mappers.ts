@@ -1,4 +1,4 @@
-import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
+import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, RoutePoint, ScheduleInput, Trip, TripInput } from '@/domain/types';
 import { RepoError } from '@/data/repository';
 
 type Row = Record<string, unknown>;
@@ -69,11 +69,26 @@ export const rowToSchedule = (r: Row): MaintenanceSchedule => ({
   intervalKm: numOrNull(r.interval_km), intervalDays: numOrNull(r.interval_days), lastDoneMileage: numOrNull(r.last_done_mileage),
   lastDoneOn: strOrNull(r.last_done_on), nextDueMileage: numOrNull(r.next_due_mileage), nextDueOn: strOrNull(r.next_due_on), isActive: Boolean(r.is_active),
 });
+const hhmm = (v: unknown) => (v ? str(v).slice(0, 5) : null);
 export const rowToTrip = (r: Row): Trip => ({
-  id: str(r.id), motorcycleId: str(r.motorcycle_id), title: str(r.title), destination: strOrNull(r.destination), startedOn: str(r.started_on),
+  id: str(r.id), motorcycleId: str(r.motorcycle_id), title: str(r.title), tripType: (strOrNull(r.trip_type) ?? 'personal') as Trip['tripType'],
+  startLocation: strOrNull(r.start_location), endLocation: strOrNull(r.end_location), destination: strOrNull(r.destination),
+  startedOn: str(r.started_on), startedTime: hhmm(r.started_time), endedOn: strOrNull(r.ended_on), endedTime: hhmm(r.ended_time),
   startOdometer: num(r.start_odometer), endOdometer: num(r.end_odometer), distanceKm: num(r.distance_km), trackedWithGps: Boolean(r.tracked_with_gps),
+  gpsDistanceKm: numOrNull(r.gps_distance_km), route: Array.isArray(r.route) ? (r.route as RoutePoint[]) : null,
   notes: strOrNull(r.notes), isFavorite: Boolean(r.is_favorite),
 });
+export function tripToRow(p: Partial<TripInput>): Row {
+  const m: [keyof TripInput, string][] = [
+    ['motorcycleId', 'motorcycle_id'], ['title', 'title'], ['tripType', 'trip_type'], ['startLocation', 'start_location'], ['endLocation', 'end_location'],
+    ['destination', 'destination'], ['startedOn', 'started_on'], ['startedTime', 'started_time'], ['endedOn', 'ended_on'], ['endedTime', 'ended_time'],
+    ['startOdometer', 'start_odometer'], ['endOdometer', 'end_odometer'], ['trackedWithGps', 'tracked_with_gps'], ['gpsDistanceKm', 'gps_distance_km'],
+    ['route', 'route'], ['notes', 'notes'], ['isFavorite', 'is_favorite'],
+  ];
+  const out: Row = {};
+  for (const [k, col] of m) if (k in p) out[col] = p[k];
+  return out;
+}
 export const rowToExpense = (r: Row): Expense => ({
   id: str(r.id), motorcycleId: strOrNull(r.motorcycle_id), category: str(r.category) as Expense['category'], amount: num(r.amount),
   spentOn: str(r.spent_on), description: strOrNull(r.description), sourceTable: strOrNull(r.source_table) as Expense['sourceTable'], sourceId: strOrNull(r.source_id),
@@ -85,6 +100,10 @@ export function mapDbError(e: unknown): RepoError {
   const err = (e ?? {}) as { code?: string; message?: string; details?: string; name?: string; status?: number };
   const text = `${err.message ?? ''} ${err.details ?? ''}`.toLowerCase();
   if (err.code === '23505') return new RepoError(text.includes('fuel_records_moto_odometer_uq') ? 'fuel_duplicate_odometer' : 'duplicate_registration');
+  if (text.includes('trip_odometer_overlap')) return new RepoError('trip_odometer_overlap');
+  if (text.includes('trip_future_date')) return new RepoError('trip_future_date');
+  if (text.includes('trips_end_date_order') || text.includes('trips_end_time_order')) return new RepoError('trip_end_before_start');
+  if (text.includes('trip_odometer_order')) return new RepoError('trip_odometer_order');
   if (text.includes('fuel_future_date')) return new RepoError('fuel_future_date');
   if (text.includes('fuel_odometer_inconsistent')) return new RepoError('fuel_odometer_order');
   if (err.code === '23514' || err.code === '23503' || err.code === '22P02' || err.code === '22003') return new RepoError('invalid_data');

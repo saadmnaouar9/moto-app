@@ -1,8 +1,9 @@
 import { buildDemoData } from '@/data/demo/seed';
-import { RepoError, validateFuelInput, validateMaintenanceInput, validateMotorcycleInput, validateScheduleInput, type Repository } from '@/data/repository';
+import { RepoError, validateFuelInput, validateMaintenanceInput, validateMotorcycleInput, validateScheduleInput, validateTripInput, type Repository } from '@/data/repository';
 import { toISODate } from '@/domain/dates';
 import { findFuelConflict, pricePerLiter } from '@/domain/fuelAnalysis';
-import type { DemoData, Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput } from '@/domain/types';
+import { findTripConflict } from '@/domain/trips';
+import type { DemoData, Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip, TripInput } from '@/domain/types';
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -231,6 +232,49 @@ export class DemoRepository implements Repository {
     this.db.fuelRecords = s.fuel;
     this.db.expenses = s.expenses;
     this.find(motorcycleId).currentMileage = s.mileage;
+  }
+
+  /* ---- trips: same invariants as migration 0008. A trip never creates an expense. ---- */
+
+  private findTrip(id: string): Trip {
+    const r = this.db.trips.find((x) => x.id === id);
+    if (!r) throw new RepoError('not_found');
+    return r;
+  }
+  private assertTripRules(t: TripInput | Trip, selfId?: string) {
+    if (!this.db.motorcycles.some((m) => m.id === t.motorcycleId)) throw new RepoError('invalid_data', 'motorcycle');
+    const others = this.db.trips.filter((x) => x.motorcycleId === t.motorcycleId && x.id !== selfId);
+    // The DB tolerates a one-day skew between the device and the server clock.
+    const c = findTripConflict(t, others, toISODate(new Date(Date.now() + 86_400_000)));
+    if (!c) return;
+    throw new RepoError(c.conflict === 'futureDate' ? 'trip_future_date' : c.conflict === 'endBeforeStart' ? 'trip_end_before_start' : c.conflict === 'odometerOrder' ? 'trip_odometer_order' : 'trip_odometer_overlap');
+  }
+  async createTrip(input: TripInput) {
+    await this.tick();
+    validateTripInput(input);
+    this.assertTripRules(input);
+    const t: Trip = { ...input, title: input.title.trim(), id: `trip-new-${++this.seq}`, distanceKm: input.endOdometer - input.startOdometer };
+    this.db.trips = [...this.db.trips, t];
+    this.bumpMileage(t.motorcycleId, t.endOdometer);
+    return clone(t);
+  }
+  async updateTrip(id: string, patch: Partial<TripInput>) {
+    await this.tick();
+    const cur = this.findTrip(id);
+    if (patch.motorcycleId !== undefined && patch.motorcycleId !== cur.motorcycleId) throw new RepoError('invalid_data', 'motorcycle');
+    validateTripInput(patch);
+    const next: Trip = { ...cur, ...patch };
+    next.distanceKm = next.endOdometer - next.startOdometer;
+    validateTripInput({ route: next.route, trackedWithGps: next.trackedWithGps });
+    this.assertTripRules(next, id);
+    this.db.trips = this.db.trips.map((x) => (x.id === id ? next : x));
+    this.bumpMileage(next.motorcycleId, next.endOdometer);
+    return clone(next);
+  }
+  async deleteTrip(id: string) {
+    await this.tick();
+    this.findTrip(id);
+    this.db.trips = this.db.trips.filter((x) => x.id !== id);
   }
 
   async createSchedule(input: ScheduleInput) {

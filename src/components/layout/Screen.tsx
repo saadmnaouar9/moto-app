@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
+import { TrackingBanner } from '@/features/trips/TrackingBanner';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
@@ -24,6 +25,7 @@ export interface ScreenProps {
 export function Screen({ title, subtitle, headerRight, headerLeft, children, refreshing, onRefresh, scroll = true, topInset = true, contentStyle }: ScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const banner = <TrackingBanner />;
   const header = title ? (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: spacing.xl }}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -46,6 +48,7 @@ export function Screen({ title, subtitle, headerRight, headerLeft, children, ref
   if (!scroll) {
     return (
       <View style={[{ flex: 1, backgroundColor: colors.bg }, pad, contentStyle]}>
+        {banner}
         {header}
         {children}
       </View>
@@ -60,6 +63,7 @@ export function Screen({ title, subtitle, headerRight, headerLeft, children, ref
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}
     >
       <Animated.View entering={FadeIn.duration(260)}>
+        {banner}
         {header}
         {children}
       </Animated.View>

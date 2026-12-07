@@ -42,14 +42,16 @@ describe.each(['dark', 'light'] as const)('Dashboard screen (%s theme)', (theme)
     expect(screen.getByText('Données de démonstration')).toBeTruthy();
   });
 
-  it('quick actions: fuel and maintenance are live; the others stay disabled placeholders (no dead buttons)', async () => {
+  it('quick actions: fuel, maintenance and trip are live; only expense stays a disabled placeholder (no dead buttons)', async () => {
     await mount(<Dashboard />);
     await screen.findByText('Actions rapides');
-    expect(screen.getAllByText('Bientôt')).toHaveLength(2); // expense and trip arrive in later phases
+    expect(screen.getAllByText('Bientôt')).toHaveLength(1); // expenses arrive in a later phase
     await fireEvent.press(screen.getByLabelText('Entretien'));
     expect(mockPush).toHaveBeenCalledWith('/service/new');
     await fireEvent.press(screen.getByLabelText('Plein'));
     expect(mockPush).toHaveBeenCalledWith('/fuel/new');
+    await fireEvent.press(screen.getByLabelText('Trajet'));
+    expect(mockPush).toHaveBeenCalledWith('/trip/track');
   });
 
   it('shows a welcome empty state with a working call to action when there is no bike', async () => {

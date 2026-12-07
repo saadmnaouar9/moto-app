@@ -87,19 +87,38 @@ export interface FuelRecord {
 /** What the user provides. `pricePerLiter` is always computed from total/litres (the database generates it too). */
 export type FuelInput = Omit<FuelRecord, 'id' | 'pricePerLiter'>;
 
+export const TRIP_TYPES = ['personal', 'commuting', 'touring', 'other'] as const;
+export type TripType = (typeof TRIP_TYPES)[number];
+
+/** One validated GPS fix. `t` = epoch ms; `seg` = continuous segment (a GPS interruption starts a new one). */
+export interface RoutePoint { lat: number; lng: number; t: number; seg: number }
+
 export interface Trip {
   id: string;
   motorcycleId: string;
   title: string;
+  tripType: TripType;
+  startLocation: string | null;
+  endLocation: string | null;
   destination: string | null;
   startedOn: string;
+  /** 'HH:mm' or null. */
+  startedTime: string | null;
+  endedOn: string | null;
+  endedTime: string | null;
   startOdometer: number;
   endOdometer: number;
+  /** Always endOdometer - startOdometer (the database generates it too). */
   distanceKm: number;
   trackedWithGps: boolean;
+  /** Distance measured by GPS (separate from the odometer distance). Only for tracked trips. */
+  gpsDistanceKm: number | null;
+  /** Recorded route (simplified), only for GPS-tracked trips. */
+  route: RoutePoint[] | null;
   notes: string | null;
   isFavorite: boolean;
 }
+export type TripInput = Omit<Trip, 'id' | 'distanceKm'>;
 
 export interface Expense {
   id: string;

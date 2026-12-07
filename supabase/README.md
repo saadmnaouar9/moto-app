@@ -11,6 +11,7 @@ Migrations (apply in order with the Supabase CLI: `supabase db push`, or paste i
 | `20261207000005_motorcycle_notes.sql` | optional motorcycle `notes` |
 | `20261207000006_maintenance_module.sql` | 12 service categories, record `provider` / next-due mileage+date / receipt-in-own-folder CHECK, record→reminder same-motorcycle FK, repair expenses categorised as `repair` |
 | `20261207000007_fuel_module.sql` | fuel `filled_time`, receipt-in-own-folder CHECK, unique odometer per motorcycle, `check_fuel` trigger (no future date, odometer follows date order) |
+| `20261207000008_trips_module.sql` | trip type, start/end location, start/end time, end date, `route` jsonb (GPS-tracked only, ≤2000 points), `check_trip` trigger (no future date, no odometer overlap between trips of a motorcycle); trips never create expenses |
 
 ## Tests
 `npm run test:db` applies these exact files to an in-process Postgres (PGlite) with stubs for Supabase's `auth` /

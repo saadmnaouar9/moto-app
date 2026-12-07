@@ -1,6 +1,6 @@
-import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
+import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip, TripInput } from '@/domain/types';
 
-export type RepoErrorCode = 'duplicate_registration' | 'fuel_duplicate_odometer' | 'fuel_future_date' | 'fuel_odometer_order' | 'invalid_data' | 'not_found' | 'network' | 'unauthorized' | 'unknown';
+export type RepoErrorCode = 'duplicate_registration' | 'fuel_duplicate_odometer' | 'fuel_future_date' | 'fuel_odometer_order' | 'trip_future_date' | 'trip_odometer_overlap' | 'trip_end_before_start' | 'trip_odometer_order' | 'invalid_data' | 'not_found' | 'network' | 'unauthorized' | 'unknown';
 
 export class RepoError extends Error {
   constructor(public code: RepoErrorCode, message?: string) {
@@ -34,6 +34,13 @@ export interface Repository {
   listMaintenance(motorcycleId: string): Promise<MaintenanceRecord[]>;
   listSchedules(motorcycleId: string): Promise<MaintenanceSchedule[]>;
   listTrips(motorcycleId: string): Promise<Trip[]>;
+  /**
+   * Same invariants as the database (migration 0008): end odometer >= start, end not before start, no future date, odometer
+   * range may not overlap another trip of the motorcycle. A trip NEVER creates an expense. The odometer bump is forward-only.
+   */
+  createTrip(input: TripInput): Promise<Trip>;
+  updateTrip(id: string, patch: Partial<TripInput>): Promise<Trip>;
+  deleteTrip(id: string): Promise<void>;
 
   /** Creating / editing / deleting a record keeps its mirrored expense and the motorcycle's odometer in step (DB triggers; same rules in demo). */
   createMaintenance(input: MaintenanceInput): Promise<MaintenanceRecord>;
@@ -111,4 +118,26 @@ export function validateFuelInput(i: Partial<FuelInput>): void {
   if (i.totalPrice !== undefined && !(i.totalPrice >= 0 && i.totalPrice < 100_000_000)) bad('totalPrice');
   if (i.station != null && (i.station.length < 1 || i.station.length > 80)) bad('station');
   if (i.notes != null && i.notes.length > 500) bad('notes');
+}
+
+/** Same rules as the trip CHECK constraints (see migration 0008). Cross-trip rules live in `findTripConflict`. */
+export function validateTripInput(i: Partial<TripInput>): void {
+  const bad = (m: string): never => {
+    throw new RepoError('invalid_data', m);
+  };
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (i.title !== undefined && (i.title.trim().length < 1 || i.title.length > 100)) bad('title');
+  if (i.tripType !== undefined && !['personal', 'commuting', 'touring', 'other'].includes(i.tripType)) bad('tripType');
+  for (const k of ['startLocation', 'endLocation'] as const) if (i[k] != null && (i[k]!.length < 1 || i[k]!.length > 120)) bad(k);
+  if (i.destination != null && (i.destination.length < 1 || i.destination.length > 120)) bad('destination');
+  if (i.startedOn !== undefined && !date.test(i.startedOn)) bad('startedOn');
+  if (i.endedOn != null && !date.test(i.endedOn)) bad('endedOn');
+  if (i.startedTime != null && !time.test(i.startedTime)) bad('startedTime');
+  if (i.endedTime != null && !time.test(i.endedTime)) bad('endedTime');
+  for (const k of ['startOdometer', 'endOdometer'] as const) if (i[k] !== undefined && (!Number.isInteger(i[k]) || i[k]! < 0 || i[k]! > 9_999_999)) bad(k);
+  if (i.gpsDistanceKm != null && !(i.gpsDistanceKm >= 0)) bad('gpsDistanceKm');
+  if (i.notes != null && i.notes.length > 2000) bad('notes');
+  if (i.route != null && (!Array.isArray(i.route) || i.route.length > 2000)) bad('route');
+  if (i.route != null && i.trackedWithGps === false) bad('routeNeedsGps');
 }

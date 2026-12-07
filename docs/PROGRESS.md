@@ -188,3 +188,23 @@ Screenshots: `docs/screenshots/phase5/` (dark + light).
 - Orphan/duplicate fuel expenses are reported but cannot be removed from the app (no expense-delete API yet; Phase 6+ expenses module).
 - Time is stored as a plain local time without timezone; the DB tolerates a one-day clock skew for "no future date".
 - Dates/times are masked text fields, not native pickers.
+
+## Phase 6 — Trips & GPS tracking
+
+**Implemented**
+- Trip CRUD (create / view / edit / delete), per-motorcycle isolation, favorites, type (personal / commuting / touring / other), start/end location, start/end date + time, start/end odometer, distance computed as end − start, destination, notes.
+- History with search (title, place, note, date, type label) and filters (type, favorites, GPS, period, date range); empty / no-result / error / loading states.
+- Details: distance, duration, average speed, start/end info, route trace when GPS data exists, GPS-vs-odometer mismatch warning, fuel fills during the trip (read-only), favorite toggle.
+- Optional foreground GPS tracking (`expo-location`, behind an injectable `LocationApi`): explicit consent screen, permission requested only when the user taps "start", tracking indicator on every screen while active, signal quality, point validation (accuracy ≤ 50 m, jitter, speed jumps), interruption handling (new segment, gap adds no distance), stop → review → save (prefilled form, end odometer is an editable suggestion) or discard (with confirmation). Denied / blocked / error states with manual-entry fallback.
+- Dashboard: month distance + trip count + recent trips from real records, live "Trajet" quick action. Trips tab replaces the placeholder.
+- Expenses: trips never create or copy expenses; fuel during a trip is shown read-only with an explanation.
+- Migration `20261207000008_trips_module.sql` + 8 DB tests (49/49 on PGlite).
+
+**Tests**: tsc, lint (0 warnings), Jest 472/472, DB 49/49 (PGlite), Playwright Phase 6 suite (both themes, fr/en/ar), Phase 2/3/4/5 browser suites re-run, Android export OK.
+
+**Known limitations**
+- No real GPS, device or Supabase testing. Browser GPS checks use Chrome's *emulated* geolocation; `expo-location` was never run on a phone.
+- Foreground only: no background tracking, no foreground service. Leaving the app / locking the screen loses positions (flagged in the UI); a session lives in memory and is lost if the app is killed.
+- No map tiles (no map library in the stack): the route is an SVG trace without base map.
+- Interruption (>90 s gap) is covered by unit tests only, not by the browser suite.
+- RTL mirroring is not applied on web (pre-existing); Arabic strings render but layout mirroring needs a native build.
