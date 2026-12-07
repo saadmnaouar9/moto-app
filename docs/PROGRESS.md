@@ -10,3 +10,7 @@
 
 Verified: `tsc` clean, `expo lint` clean, 18 Jest tests pass, Android bundle export succeeds.
 Not verified: on-device rendering/animation (no emulator run yet).
+
+### Phase 1 review artifacts
+Screenshots (dark + light, 390×844 @2x, rendered from the web export in headless Chrome): `docs/screenshots/` — open `docs/screenshots/index.html` for a side-by-side view.
+These are web renders, not native device captures; native fonts, shadows and haptics can differ slightly.

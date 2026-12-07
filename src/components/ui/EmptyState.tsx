@@ -69,7 +69,9 @@ export function ErrorState({ title, body, onRetry, retryLabel }: { title: string
       <Text variant="body" tone="secondary" align="center" style={{ maxWidth: 320 }}>
         {body}
       </Text>
-      <Button label={retryLabel} variant="secondary" onPress={onRetry} />
+      <View style={{ marginTop: spacing.sm }}>
+        <Button label={retryLabel} variant="secondary" onPress={onRetry} />
+      </View>
     </Animated.View>
   );
 }

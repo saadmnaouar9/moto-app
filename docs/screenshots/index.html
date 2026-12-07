@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>MotoCare – Phase 1 screens</title>
+<style>body{font:14px system-ui;background:#18181b;color:#eee;margin:24px}h2{margin:28px 0 8px}.row{display:flex;gap:16px;align-items:flex-start}img{width:300px;border-radius:12px;border:1px solid #333}.ds img{width:340px}</style>
+<h1>MotoCare – Phase 1 screens (dark | light)</h1>
+<script>
+for (const [n,t] of [['home','Home (Accueil)'],['maintenance','Maintenance (Entretien)'],['trips','Trips (Trajets)'],['expenses','Expenses (Dépenses)'],['profile','Profile (Profil)'],['design-system','Design system (dev)']])
+document.write(`<h2>${t}</h2><div class="row ${n==='design-system'?'ds':''}"><img src="dark-${n}.png"><img src="light-${n}.png"></div>`);
+</script>

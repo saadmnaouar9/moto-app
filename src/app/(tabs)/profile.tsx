@@ -67,7 +67,7 @@ export default function ProfileTab() {
           title={t('profile.haptics')}
           subtitle={t('profile.hapticsHint')}
           last
-          trailing={<Switch value={s.hapticsEnabled} onValueChange={s.setHapticsEnabled} trackColor={{ true: colors.accent, false: colors.borderStrong }} thumbColor="#FFFFFF" accessibilityLabel={t('profile.haptics')} />}
+          trailing={<Switch value={s.hapticsEnabled} onValueChange={s.setHapticsEnabled} trackColor={{ true: colors.accent, false: colors.borderStrong }} thumbColor="#FFFFFF" {...({ activeThumbColor: "#FFFFFF" } as object)} accessibilityLabel={t('profile.haptics')} />}
         />
       </Card>
 
