@@ -1,0 +1,20 @@
+# Supabase backend
+
+Migrations (apply in order with the Supabase CLI: `supabase db push`, or paste into the SQL editor):
+
+| File | Purpose |
+|---|---|
+| `20261207000001_schema.sql` | 10 tables + `document_categories`, constraints, indexes, composite ownership FKs |
+| `20261207000002_triggers.sql` | new-user bootstrap, mileage tracking, fuel/maintenance → expenses mirroring, system document categories |
+| `20261207000003_rls.sql` | Row Level Security on every table |
+| `20261207000004_storage.sql` | private buckets `motorcycle-photos`, `receipts`, `documents` + per-user folder policies |
+
+## Tests
+`npm run test:db` applies these exact files to an in-process Postgres (PGlite) with stubs for Supabase's `auth` /
+`storage` schemas, then checks RLS isolation between two users, constraints, triggers and storage policies.
+This is **not** a substitute for trying them on a real Supabase project (see docs/PROGRESS.md).
+
+## Dashboard settings (cannot be set by migration)
+- Auth → URL Configuration → add redirect URL `motocare://auth-callback` (and the Expo Go URL while developing).
+- Auth → Providers → Email: keep "Confirm email" on to use the verification flow.
+- Never put the `service_role` key in the app; only the anon key goes in `.env`.

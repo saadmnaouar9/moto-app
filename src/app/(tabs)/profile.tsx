@@ -11,6 +11,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Text } from '@/components/ui/Text';
 import { toast } from '@/components/ui/Toast';
 import { applyLanguage } from '@/i18n';
+import { AccountSection } from '@/features/auth/AccountSection';
 import { useSettings, type Language, type ThemePreference } from '@/store/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
@@ -28,7 +29,8 @@ export default function ProfileTab() {
 
   return (
     <Screen title={t('tabs.profile')} subtitle="MotoCare">
-      <Text variant="overline" tone="tertiary" style={{ marginBottom: spacing.sm }}>
+      <AccountSection />
+      <Text variant="overline" tone="tertiary" style={{ marginTop: spacing.xxl, marginBottom: spacing.sm }}>
         {t('profile.appearance')}
       </Text>
       <Card style={{ gap: spacing.lg }}>

@@ -52,12 +52,14 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
+    "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
@@ -77,8 +79,9 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:ci": "jest --ci",
-    "check": "npm run typecheck && npm run test:ci",
-    "export:check": "expo export --platform android --output-dir .tmp-export"
+    "check": "npm run typecheck && npm run test:ci && npm run test:db",
+    "export:check": "expo export --platform android --output-dir .tmp-export",
+    "test:db": "node --test supabase/tests/"
   },
   "private": true,
   "jest": {
@@ -92,6 +95,11 @@
     },
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|lucide-react-native|zustand|@tanstack/.*))"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/supabase/",
+      "/.tmp-"
     ]
   }
 }

@@ -9,9 +9,10 @@ export interface InputProps extends TextInputProps {
   error?: string;
   hint?: string;
   suffix?: string;
+  trailing?: React.ReactNode;
 }
 
-export const Input = React.forwardRef<React.ComponentRef<typeof TextInput>, InputProps>(function Input({ label, error, hint, suffix, style, onFocus, onBlur, ...rest }, ref) {
+export const Input = React.forwardRef<React.ComponentRef<typeof TextInput>, InputProps>(function Input({ label, error, hint, suffix, trailing, style, onFocus, onBlur, ...rest }, ref) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const borderColor = error ? colors.danger : focused ? colors.accent : colors.border;
@@ -42,6 +43,7 @@ export const Input = React.forwardRef<React.ComponentRef<typeof TextInput>, Inpu
             {suffix}
           </Text>
         ) : null}
+        {trailing}
       </View>
       {error ? (
         <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
@@ -55,3 +57,4 @@ export const Input = React.forwardRef<React.ComponentRef<typeof TextInput>, Inpu
     </View>
   );
 });
+export type InputRef = React.ComponentRef<typeof TextInput>;

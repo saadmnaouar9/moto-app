@@ -15,3 +15,4 @@ export * from './Sheet';
 export * from './Skeleton';
 export * from './Text';
 export * from './Toast';
+export * from './BrandMark';

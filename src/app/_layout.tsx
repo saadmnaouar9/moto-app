@@ -9,19 +9,31 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/components/ui/Toast';
 import { initI18nFromSettings } from '@/i18n';
 import { queryClient } from '@/lib/queryClient';
+import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 void SplashScreen.preventAutoHideAsync();
 
+// Dev-only handle so navigation flows can be driven in automated browser tests.
+if (__DEV__ && typeof window !== 'undefined') (window as unknown as { __auth: typeof useAuth }).__auth = useAuth;
+
 function ThemedStack() {
   const { colors, isDark } = useTheme();
+  const signedIn = useAuth((s) => s.status === 'signedIn');
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade_from_bottom' }}>
-        <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-        <Stack.Screen name="design-system" options={{ animation: 'slide_from_right' }} />
+        {/* Route guard: signed-in users can never reach auth screens and vice versa. */}
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+          <Stack.Screen name="design-system" options={{ animation: 'slide_from_right' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Screen name="auth-callback" />
       </Stack>
       <ToastHost />
     </>
@@ -31,16 +43,19 @@ function ThemedStack() {
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const [hydrated, setHydrated] = useState(useSettings.persist.hasHydrated());
+  const authStatus = useAuth((s) => s.status);
 
   useEffect(() => useSettings.persist.onFinishHydration(() => setHydrated(true)), []);
   useEffect(() => {
     if (hydrated) initI18nFromSettings();
   }, [hydrated]);
+  useEffect(() => useAuth.getState().init(), []);
+  const ready = fontsLoaded && hydrated && authStatus !== 'loading';
   useEffect(() => {
-    if (fontsLoaded && hydrated) void SplashScreen.hideAsync();
-  }, [fontsLoaded, hydrated]);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (!fontsLoaded || !hydrated) return null;
+  if (!ready) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

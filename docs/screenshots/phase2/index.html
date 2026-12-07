@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>MotoCare – Phase 2 screens</title>
+<style>body{font:14px system-ui;background:#18181b;color:#eee;margin:24px}h2{margin:28px 0 8px}.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}img{width:280px;border-radius:12px;border:1px solid #333}</style>
+<h1>MotoCare – Phase 2: authentication & account (dark | light)</h1>
+<script>
+for (const [n,t] of [['auth-login','Login'],['auth-login-error','Login – backend not configured error'],['auth-login-expired','Login – expired-session banner'],['auth-signup','Sign up'],['auth-signup-errors','Sign up – validation'],['auth-forgot','Forgot password'],['auth-verify','Email verification'],['profile-account','Profile – account, theme, language'],['profile-editname','Profile – edit name sheet'],['profile-signout-dialog','Profile – secure sign-out confirmation'],['profile-english','Profile – English']])
+document.write(`<h2>${t}</h2><div class="row"><img src="dark-${n}.png"><img src="light-${n}.png"></div>`);
+</script>
