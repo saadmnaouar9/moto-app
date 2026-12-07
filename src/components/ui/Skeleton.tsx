@@ -11,5 +11,5 @@ export function Skeleton({ width = '100%', height = 16, rounded = radius.sm, sty
     o.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
   }, [o]);
   const anim = useAnimatedStyle(() => ({ opacity: o.value }));
-  return <Animated.View accessibilityElementsHidden importantForAccessibility="no" style={[{ width, height, borderRadius: rounded, backgroundColor: colors.border }, anim, style]} />;
+  return <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={[{ width, height, borderRadius: rounded, backgroundColor: colors.border }, anim, style]} />;
 }

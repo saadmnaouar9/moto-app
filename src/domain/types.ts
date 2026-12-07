@@ -26,7 +26,11 @@ export interface Motorcycle {
   avgConsumptionL100: number | null;
   /** Path in the private 'motorcycle-photos' bucket (or a bundled asset key in demo mode). */
   photoPath: string | null;
+  notes: string | null;
 }
+
+/** Editable fields of a motorcycle (everything except identity). */
+export type MotorcycleInput = Omit<Motorcycle, 'id'>;
 
 export interface MaintenanceRecord {
   id: string;

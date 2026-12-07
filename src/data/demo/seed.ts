@@ -32,11 +32,13 @@ export function buildDemoData(today: Date = new Date()): DemoData {
       id: 'moto-001', brand: 'Yamaha', model: 'MT-07', year: 2021, engineCc: 689,
       registrationNumber: '48213-B-6', currentMileage: 0, purchaseDate: addDays(now, -900),
       tankCapacityL: 14, avgConsumptionL100: 4.6, photoPath: null,
+      notes: 'Échappement d’origine conservé. Pneus Michelin Road 6.',
     },
     {
       id: 'moto-002', brand: 'Honda', model: 'PCX 125', year: 2019, engineCc: 125,
       registrationNumber: '7731-A-26', currentMileage: 0, purchaseDate: addDays(now, -1500),
       tankCapacityL: 8, avgConsumptionL100: 2.4, photoPath: null,
+      notes: null,
     },
   ];
 
@@ -45,7 +47,7 @@ export function buildDemoData(today: Date = new Date()): DemoData {
   const makeFuel = (motoIdx: number, count: number, startOdo: number, kmPerFill: number, litersPerFill: number, spanDays: number) => {
     let odo = startOdo;
     for (let i = 0; i < count; i++) {
-      const daysAgo = Math.round(spanDays - (i * spanDays) / count) + 2;
+      const daysAgo = Math.round(((count - 1 - i) * spanDays) / count) + 2; // newest fill: 2 days ago
       const km = kmPerFill * (0.85 + rand() * 0.3);
       odo += Math.round(km);
       const liters = round(litersPerFill * (0.9 + rand() * 0.2), 2);
@@ -124,6 +126,7 @@ export function buildDemoData(today: Date = new Date()): DemoData {
     manual(4, { motorcycleId: m1.id, category: 'equipment', amount: 1_450, spentOn: addDays(now, -60), description: 'Casque modulable' }),
     manual(5, { motorcycleId: m1.id, category: 'equipment', amount: 520, spentOn: addDays(now, -14), description: 'Gants été' }),
     manual(6, { motorcycleId: m1.id, category: 'repair', amount: 650, spentOn: addDays(now, -50), description: 'Remplacement levier d’embrayage' }),
+    manual(8, { motorcycleId: m1.id, category: 'other', amount: 45, spentOn: addDays(now, -3), description: 'Lavage' }),
     manual(7, { motorcycleId: null, category: 'other', amount: 120, spentOn: addDays(now, -5), description: 'Parking mensuel' }),
   );
 

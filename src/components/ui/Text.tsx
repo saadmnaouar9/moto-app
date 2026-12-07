@@ -13,7 +13,7 @@ const toneKey: Record<NonNullable<TextProps['tone']>, keyof Palette> = {
   primary: 'text',
   secondary: 'textSecondary',
   tertiary: 'textTertiary',
-  accent: 'accent',
+  accent: 'accentText',
   success: 'success',
   warning: 'warning',
   danger: 'danger',

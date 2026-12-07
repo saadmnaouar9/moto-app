@@ -15,8 +15,13 @@ describe('palette accessibility', () => {
     it(`${mode}: label on accent button >= 4.5:1`, () => {
       expect(contrastRatio(p.onAccent, p.accent)).toBeGreaterThanOrEqual(4.5);
     });
+    it(`${mode}: brand accent is #FF6B35 and accent text is readable on bg and surface`, () => {
+      expect(p.accent).toBe('#FF6B35');
+      expect(contrastRatio(p.accentText, p.surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(p.accentText, p.bg)).toBeGreaterThanOrEqual(4.5);
+    });
     it(`${mode}: status colours readable as text on surface`, () => {
-      for (const c of [p.accent, p.success, p.warning, p.danger, p.info]) {
+      for (const c of [p.accentText, p.success, p.warning, p.danger, p.info]) {
         expect(contrastRatio(c, p.surface)).toBeGreaterThanOrEqual(3);
       }
     });

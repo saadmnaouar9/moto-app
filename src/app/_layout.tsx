@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/components/ui/Toast';
 import { initI18nFromSettings } from '@/i18n';
 import { queryClient } from '@/lib/queryClient';
+import { installSessionReset } from '@/lib/sessionReset';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -28,6 +29,7 @@ function ThemedStack() {
         {/* Route guard: signed-in users can never reach auth screens and vice versa. */}
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+          <Stack.Screen name="garage" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="design-system" options={{ animation: 'slide_from_right' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
@@ -50,6 +52,7 @@ export default function RootLayout() {
     if (hydrated) initI18nFromSettings();
   }, [hydrated]);
   useEffect(() => useAuth.getState().init(), []);
+  useEffect(() => installSessionReset(), []);
   const ready = fontsLoaded && hydrated && authStatus !== 'loading';
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();

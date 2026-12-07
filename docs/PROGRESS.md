@@ -51,3 +51,46 @@ always cleared, history cannot re-enter protected screens).
 - No device/emulator run; SecureStore chunking is tested with a mock, not the real Keychain/Keystore.
 - Screenshots are web renders of the dev build.
 - Arabic RTL still needs an app restart to apply.
+
+---
+
+## Phase 3 — Motorcycle garage & home dashboard
+
+### Delivered
+**Garage**: list, detail, add, edit, delete (confirmation dialog, cascades history), multiple bikes with a switcher on the
+dashboard and a "use this bike" action. Fields: brand, model, year, cc, registration, mileage, purchase date, tank,
+average consumption, photo, notes. Zod validation (year range, no future date, mileage cannot go below recorded
+readings, duplicate registration) with fr/en/ar messages. Photo pipeline: permission, picker, type/size validation,
+resize + JPEG compression, private-bucket upload, signed-URL display; the record is saved first and a photo failure is
+reported without losing data. A newly added bike becomes the selected one.
+
+**Dashboard** (every figure computed by pure, unit-tested domain code from the bike's records — nothing hardcoded):
+hero card, estimated range gauge (measured consumption when >=2 full-to-full intervals, else the declared figure; stale
+warning), next maintenance (overdue / due soon / upcoming), month-to-date expenses vs the same days last month,
+fuel stats (average, last fill, cost/km, price/L, sparkline), recent activity, quick actions.
+Quick actions are intentionally **disabled "Bientôt" tiles** until Phases 4–7 build the entry screens (no dead buttons).
+
+**Schema**: one migration only (`20261207000005_motorcycle_notes.sql`, optional `notes`, <=1000 chars). RLS unchanged.
+**Design**: brand fill #FF6B35 in both themes with dark on-accent text; `accentText` token (darker orange in light mode)
+for orange text so contrast passes.
+**Bug found by the browser suite and fixed**: after adding a bike the stale-selection repair snapped the selection back to
+the first bike; the saved bike is now written into the cached list before it is selected.
+
+### Verification
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | clean |
+| `expo lint` | clean |
+| Jest | 186 tests / 11 suites pass (domain calcs, garage CRUD, selection, mappers, dashboard + garage screens in both themes, empty/error states) |
+| `npm run test:db` (PGlite) | 17/17 pass |
+| Browser suite (dev server, headless Chrome, dark+light) | all pass: auth protection of `/garage*` (no loops), dashboard, switching, add/validation/duplicate/photo upload, edit, delete + confirm, not-found, empty garage + dashboard, EN/AR |
+| Android export | succeeds |
+
+Screenshots: `docs/screenshots/phase3/`.
+
+### Not verified / known limits
+- Nothing ran against a real Supabase project (SupabaseRepository is covered by mapper tests and the PGlite schema tests only); no device/emulator run; screenshots are web renders.
+- Photo upload was exercised through the web file chooser against the demo repository, not real Storage.
+- Purchase date is a masked text field, not a native date picker.
+- Arabic RTL still needs an app restart to apply.
+- Quick actions are disabled until Phases 4–7.

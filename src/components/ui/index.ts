@@ -16,3 +16,7 @@ export * from './Skeleton';
 export * from './Text';
 export * from './Toast';
 export * from './BrandMark';
+export * from './BikeArt';
+export * from './FuelGauge';
+export * from './Sparkline';
+export * from './StackedBar';

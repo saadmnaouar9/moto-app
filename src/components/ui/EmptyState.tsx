@@ -27,14 +27,18 @@ export interface EmptyStateProps {
   title: string;
   body: string;
   icon?: LucideIcon;
+  /** Custom illustration shown instead of the default mark. */
+  art?: React.ReactNode;
   action?: Pick<ButtonProps, 'label' | 'onPress' | 'icon'>;
 }
 
-export function EmptyState({ title, body, icon, action }: EmptyStateProps) {
+export function EmptyState({ title, body, icon, art, action }: EmptyStateProps) {
   const { colors } = useTheme();
   return (
     <Animated.View entering={FadeInDown.duration(380).springify().damping(18)} style={{ alignItems: 'center', paddingHorizontal: spacing.xxl, paddingVertical: spacing.xxxl, gap: spacing.md }}>
-      {icon ? (
+      {art ? (
+        <View style={{ paddingVertical: spacing.sm }}>{art}</View>
+      ) : icon ? (
         <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
           <Icon icon={icon} size={34} tone="accent" strokeWidth={1.6} />
         </View>

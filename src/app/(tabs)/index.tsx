@@ -1,6 +1,6 @@
 import React from 'react';
-import { UpcomingTab } from '@/features/dev/UpcomingTab';
+import { Dashboard } from '@/features/dashboard/Dashboard';
 
 export default function HomeTab() {
-  return <UpcomingTab tab="home" />;
+  return <Dashboard />;
 }

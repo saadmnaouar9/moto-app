@@ -144,6 +144,14 @@ test('storage: buckets are private and objects are scoped to the owner folder', 
   assert.equal((await as(A, () => q('select 1 from storage.objects'))).length, 1);
 });
 
+test('motorcycle notes: optional, length-limited, owner-only', async () => {
+  await as(A, () => q(`update motorcycles set notes='Pneus neufs' where id=$1`, [motoA]));
+  assert.equal((await as(A, () => q('select notes from motorcycles where id=$1', [motoA])))[0].notes, 'Pneus neufs');
+  await rejects(as(A, () => q(`update motorcycles set notes=$2 where id=$1`, [motoA, 'x'.repeat(1001)])), /violates check constraint/);
+  await as(B, () => q(`update motorcycles set notes='hacked' where id=$1`, [motoA]));
+  assert.equal((await q('select notes from motorcycles where id=$1', [motoA]))[0].notes, 'Pneus neufs');
+});
+
 test('every public table has RLS enabled', async () => {
   const rows = await q(`select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
      where n.nspname='public' and c.relkind='r' and not c.relrowsecurity`);

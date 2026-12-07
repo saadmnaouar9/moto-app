@@ -1,0 +1,63 @@
+import type { Expense, FuelRecord, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, Trip } from '@/domain/types';
+import { RepoError } from '@/data/repository';
+
+type Row = Record<string, unknown>;
+const num = (v: unknown): number => (typeof v === 'number' ? v : Number(v));
+const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : num(v));
+const str = (v: unknown): string => String(v);
+const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+
+export const rowToMotorcycle = (r: Row): Motorcycle => ({
+  id: str(r.id), brand: str(r.brand), model: str(r.model), year: numOrNull(r.year), engineCc: numOrNull(r.engine_cc),
+  registrationNumber: strOrNull(r.registration_number), currentMileage: num(r.current_mileage), purchaseDate: strOrNull(r.purchase_date),
+  tankCapacityL: numOrNull(r.tank_capacity_l), avgConsumptionL100: numOrNull(r.avg_consumption_l100),
+  photoPath: strOrNull(r.photo_path), notes: strOrNull(r.notes),
+});
+
+/** Only the fields present in `p` are emitted, so partial updates never overwrite unrelated columns. */
+export function motorcycleToRow(p: Partial<MotorcycleInput>): Row {
+  const map: Record<keyof MotorcycleInput, string> = {
+    brand: 'brand', model: 'model', year: 'year', engineCc: 'engine_cc', registrationNumber: 'registration_number',
+    currentMileage: 'current_mileage', purchaseDate: 'purchase_date', tankCapacityL: 'tank_capacity_l',
+    avgConsumptionL100: 'avg_consumption_l100', photoPath: 'photo_path', notes: 'notes',
+  };
+  const out: Row = {};
+  for (const k of Object.keys(p) as (keyof MotorcycleInput)[]) out[map[k]] = p[k] ?? null;
+  return out;
+}
+
+export const rowToFuel = (r: Row): FuelRecord => ({
+  id: str(r.id), motorcycleId: str(r.motorcycle_id), filledOn: str(r.filled_on), odometer: num(r.odometer), liters: num(r.liters),
+  totalPrice: num(r.total_price), pricePerLiter: num(r.price_per_liter), isFullTank: Boolean(r.is_full_tank), station: strOrNull(r.station),
+});
+export const rowToMaintenance = (r: Row): MaintenanceRecord => ({
+  id: str(r.id), motorcycleId: str(r.motorcycle_id), scheduleId: strOrNull(r.schedule_id), serviceType: str(r.service_type) as MaintenanceRecord['serviceType'],
+  title: str(r.title), performedOn: str(r.performed_on), mileage: num(r.mileage), cost: num(r.cost), notes: strOrNull(r.notes), receiptPath: strOrNull(r.receipt_path),
+});
+export const rowToSchedule = (r: Row): MaintenanceSchedule => ({
+  id: str(r.id), motorcycleId: str(r.motorcycle_id), serviceType: str(r.service_type) as MaintenanceSchedule['serviceType'], title: str(r.title),
+  intervalKm: numOrNull(r.interval_km), intervalDays: numOrNull(r.interval_days), lastDoneMileage: numOrNull(r.last_done_mileage),
+  lastDoneOn: strOrNull(r.last_done_on), nextDueMileage: numOrNull(r.next_due_mileage), nextDueOn: strOrNull(r.next_due_on), isActive: Boolean(r.is_active),
+});
+export const rowToTrip = (r: Row): Trip => ({
+  id: str(r.id), motorcycleId: str(r.motorcycle_id), title: str(r.title), destination: strOrNull(r.destination), startedOn: str(r.started_on),
+  startOdometer: num(r.start_odometer), endOdometer: num(r.end_odometer), distanceKm: num(r.distance_km), trackedWithGps: Boolean(r.tracked_with_gps),
+  notes: strOrNull(r.notes), isFavorite: Boolean(r.is_favorite),
+});
+export const rowToExpense = (r: Row): Expense => ({
+  id: str(r.id), motorcycleId: strOrNull(r.motorcycle_id), category: str(r.category) as Expense['category'], amount: num(r.amount),
+  spentOn: str(r.spent_on), description: strOrNull(r.description), sourceTable: strOrNull(r.source_table) as Expense['sourceTable'], sourceId: strOrNull(r.source_id),
+});
+
+/** PostgREST / Postgres error -> our small, translatable vocabulary. */
+export function mapDbError(e: unknown): RepoError {
+  if (e instanceof RepoError) return e;
+  const err = (e ?? {}) as { code?: string; message?: string; details?: string; name?: string; status?: number };
+  const text = `${err.message ?? ''} ${err.details ?? ''}`.toLowerCase();
+  if (err.code === '23505') return new RepoError('duplicate_registration');
+  if (err.code === '23514' || err.code === '22P02' || err.code === '22003') return new RepoError('invalid_data');
+  if (err.code === 'PGRST116') return new RepoError('not_found');
+  if (err.code === '42501' || err.status === 401 || err.status === 403 || text.includes('row-level security') || text.includes('jwt')) return new RepoError('unauthorized');
+  if (text.includes('failed to fetch') || text.includes('network') || err.name === 'TypeError') return new RepoError('network');
+  return new RepoError('unknown', err.message);
+}

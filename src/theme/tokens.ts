@@ -10,7 +10,10 @@ export interface Palette {
   text: string;
   textSecondary: string;
   textTertiary: string;
+  /** Brand fill (buttons, indicators). Use with `onAccent` text. */
   accent: string;
+  /** Orange used as foreground (text, small icons, focus rings): darker in light mode for contrast. */
+  accentText: string;
   accentPressed: string;
   accentSoft: string;
   onAccent: string;
@@ -39,10 +42,11 @@ export const palettes: Record<ThemeMode, Palette> = {
     text: '#F4F4F5',
     textSecondary: '#A4A4AC',
     textTertiary: '#868690',
-    accent: '#FF6B1A',
-    accentPressed: '#E85C0F',
-    accentSoft: 'rgba(255,107,26,0.14)',
-    onAccent: '#140902',
+    accent: '#FF6B35',
+    accentText: '#FF6B35',
+    accentPressed: '#E85A24',
+    accentSoft: 'rgba(255,107,53,0.14)',
+    onAccent: '#1A0B03',
     success: '#3DD68C',
     successSoft: 'rgba(61,214,140,0.14)',
     warning: '#F5B73B',
@@ -53,7 +57,7 @@ export const palettes: Record<ThemeMode, Palette> = {
     infoSoft: 'rgba(106,166,255,0.14)',
     overlay: 'rgba(0,0,0,0.6)',
     shadow: '#000000',
-    chart: ['#FF6B1A', '#6AA6FF', '#3DD68C', '#F5B73B', '#B48CFF', '#5FD3D3', '#8A8A93'],
+    chart: ['#FF6B35', '#6AA6FF', '#3DD68C', '#F5B73B', '#B48CFF', '#5FD3D3', '#8A8A93'],
   },
   light: {
     bg: '#F5F5F6',
@@ -65,10 +69,11 @@ export const palettes: Record<ThemeMode, Palette> = {
     text: '#111113',
     textSecondary: '#55555E',
     textTertiary: '#6E6E78',
-    accent: '#C44506',
-    accentPressed: '#A93B04',
+    accent: '#FF6B35',
+    accentText: '#C44506',
+    accentPressed: '#E85A24',
     accentSoft: 'rgba(196,69,6,0.10)',
-    onAccent: '#FFFFFF',
+    onAccent: '#1A0B03',
     success: '#13854F',
     successSoft: 'rgba(19,133,79,0.10)',
     warning: '#A86A00',
@@ -79,7 +84,7 @@ export const palettes: Record<ThemeMode, Palette> = {
     infoSoft: 'rgba(31,102,209,0.10)',
     overlay: 'rgba(10,10,12,0.45)',
     shadow: '#1A1A22',
-    chart: ['#C44506', '#1F66D1', '#13854F', '#A86A00', '#7A4CD6', '#0E8A8A', '#6B6B75'],
+    chart: ['#E4571F', '#1F66D1', '#13854F', '#A86A00', '#7A4CD6', '#0E8A8A', '#6B6B75'],
   },
 };
 

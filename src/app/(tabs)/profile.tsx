@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Layers, Smartphone } from 'lucide-react-native';
+import { Bike, Layers, Smartphone } from 'lucide-react-native';
 import React from 'react';
 import { Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +30,9 @@ export default function ProfileTab() {
   return (
     <Screen title={t('tabs.profile')} subtitle="MotoCare">
       <AccountSection />
+      <Card padded={false} style={{ marginTop: spacing.lg }}>
+        <ListRow icon={Bike} title={t('garage.title')} subtitle={t('garage.emptyBody')} onPress={() => router.push('/garage')} last />
+      </Card>
       <Text variant="overline" tone="tertiary" style={{ marginTop: spacing.xxl, marginBottom: spacing.sm }}>
         {t('profile.appearance')}
       </Text>

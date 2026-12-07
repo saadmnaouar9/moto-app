@@ -10,7 +10,7 @@ export function Badge({ label, tone = 'neutral' }: { label: string; tone?: Badge
   const { colors } = useTheme();
   const map = {
     neutral: [colors.surfaceSunken, colors.textSecondary],
-    accent: [colors.accentSoft, colors.accent],
+    accent: [colors.accentSoft, colors.accentText],
     success: [colors.successSoft, colors.success],
     warning: [colors.warningSoft, colors.warning],
     danger: [colors.dangerSoft, colors.danger],

@@ -24,7 +24,7 @@ const heights = { sm: 36, md: 46, lg: 54 } as const;
 export function Button({ label, onPress, variant = 'primary', size = 'md', icon, loading, disabled, fullWidth, style }: ButtonProps) {
   const { colors } = useTheme();
   const bg = { primary: colors.accent, secondary: colors.surfaceRaised, ghost: 'transparent', danger: colors.dangerSoft }[variant];
-  const fg = { primary: colors.onAccent, secondary: colors.text, ghost: colors.accent, danger: colors.danger }[variant];
+  const fg = { primary: colors.onAccent, secondary: colors.text, ghost: colors.accentText, danger: colors.danger }[variant];
   const border = variant === 'secondary' ? colors.borderStrong : 'transparent';
   return (
     <PressableScale

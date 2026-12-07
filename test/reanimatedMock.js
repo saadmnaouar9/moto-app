@@ -19,6 +19,7 @@ module.exports = {
   ...Animated,
   useSharedValue: (v) => { const o = { value: v, get: () => o.value, set: (n) => { o.value = n; } }; return o; },
   useAnimatedStyle: (fn) => fn(),
+  useAnimatedProps: (fn) => fn(),
   withTiming: passthrough,
   withSpring: passthrough,
   withRepeat: passthrough,

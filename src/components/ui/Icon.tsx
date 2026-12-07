@@ -14,5 +14,5 @@ export interface IconProps {
 /** Single icon entry point: consistent stroke weight and theme-aware colour. */
 export function Icon({ icon: Glyph, size = 20, tone = 'text', color, strokeWidth = 1.8 }: IconProps) {
   const { colors } = useTheme();
-  return <Glyph size={size} color={color ?? (colors[tone] as string)} strokeWidth={strokeWidth} />;
+  return <Glyph size={size} color={color ?? (colors[tone === 'accent' ? 'accentText' : tone] as string)} strokeWidth={strokeWidth} />;
 }
