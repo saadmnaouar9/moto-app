@@ -1,6 +1,6 @@
-import type { Expense, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
+import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
 
-export type RepoErrorCode = 'duplicate_registration' | 'invalid_data' | 'not_found' | 'network' | 'unauthorized' | 'unknown';
+export type RepoErrorCode = 'duplicate_registration' | 'fuel_duplicate_odometer' | 'fuel_future_date' | 'fuel_odometer_order' | 'invalid_data' | 'not_found' | 'network' | 'unauthorized' | 'unknown';
 
 export class RepoError extends Error {
   constructor(public code: RepoErrorCode, message?: string) {
@@ -23,6 +23,14 @@ export interface Repository {
   deleteMotorcycle(id: string): Promise<void>;
 
   listFuel(motorcycleId: string): Promise<FuelRecord[]>;
+  /**
+   * Same invariants as the database (migration 0007): positive litres, non-negative price, unique odometer per
+   * motorcycle, no future date, odometer follows date order. One fuel record = one mirrored fuel expense, kept in
+   * step atomically (trigger / demo equivalent): a rejected save leaves neither a record nor an expense.
+   */
+  createFuel(input: FuelInput): Promise<FuelRecord>;
+  updateFuel(id: string, patch: Partial<FuelInput>): Promise<FuelRecord>;
+  deleteFuel(id: string): Promise<void>;
   listMaintenance(motorcycleId: string): Promise<MaintenanceRecord[]>;
   listSchedules(motorcycleId: string): Promise<MaintenanceSchedule[]>;
   listTrips(motorcycleId: string): Promise<Trip[]>;
@@ -89,4 +97,18 @@ export function validateScheduleInput(i: Partial<ScheduleInput>): void {
   if (i.title !== undefined && (i.title.trim().length < 1 || i.title.length > 100)) bad('title');
   if (i.intervalKm != null && (!Number.isInteger(i.intervalKm) || i.intervalKm <= 0)) bad('intervalKm');
   if (i.intervalDays != null && (!Number.isInteger(i.intervalDays) || i.intervalDays <= 0)) bad('intervalDays');
+}
+
+/** Same rules as the fuel CHECK constraints (see migration 0007). Cross-record rules live in `findFuelConflict`. */
+export function validateFuelInput(i: Partial<FuelInput>): void {
+  const bad = (m: string): never => {
+    throw new RepoError('invalid_data', m);
+  };
+  if (i.filledOn !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(i.filledOn)) bad('date');
+  if (i.filledTime != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(i.filledTime)) bad('time');
+  if (i.odometer !== undefined && (!Number.isInteger(i.odometer) || i.odometer < 0 || i.odometer > 9_999_999)) bad('odometer');
+  if (i.liters !== undefined && !(i.liters > 0 && i.liters <= 999)) bad('liters');
+  if (i.totalPrice !== undefined && !(i.totalPrice >= 0 && i.totalPrice < 100_000_000)) bad('totalPrice');
+  if (i.station != null && (i.station.length < 1 || i.station.length > 80)) bad('station');
+  if (i.notes != null && i.notes.length > 500) bad('notes');
 }

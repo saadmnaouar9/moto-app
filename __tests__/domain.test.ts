@@ -7,7 +7,7 @@ import { buildDemoData } from '@/data/demo/seed';
 import type { Expense, FuelRecord, MaintenanceSchedule, Motorcycle } from '@/domain/types';
 
 const fuel = (n: number, odometer: number, liters: number, totalPrice: number, isFullTank = true, filledOn = '2026-01-01'): FuelRecord => ({
-  id: `f${n}`, motorcycleId: 'm', filledOn, odometer, liters, totalPrice, pricePerLiter: totalPrice / liters, isFullTank, station: null,
+  id: `f${n}`, motorcycleId: 'm', filledOn, odometer, liters, totalPrice, pricePerLiter: totalPrice / liters, isFullTank, station: null, notes: null, filledTime: null, receiptPath: null,
 });
 
 describe('computeFuelStats (full-to-full)', () => {

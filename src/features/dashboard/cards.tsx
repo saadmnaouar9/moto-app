@@ -18,6 +18,7 @@ import type { ActivityItem } from '@/domain/activity';
 import type { Dashboard } from '@/domain/dashboard';
 import { bindingLimit, type DueInfo, type MaintenanceStatus } from '@/domain/maintenance';
 import type { ExpenseCategory, Motorcycle } from '@/domain/types';
+import { insufficiencyMessage } from '@/features/fuel/meta';
 import { MotoPhoto } from '@/features/garage/MotoPhoto';
 import { useFormat } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -58,19 +59,22 @@ export function PlateTag({ value }: { value: string }) {
 }
 
 /* ---------- Range ---------- */
-export function RangeCard({ data, moto }: { data: Dashboard; moto: Motorcycle }) {
+export function RangeCard({ data, moto }: { data: Pick<Dashboard, 'range'>; moto: Motorcycle }) {
   const { t } = useTranslation();
   const f = useFormat();
   const { colors } = useTheme();
+  const router = useRouter();
   const r = data.range;
+  const open = () => router.push('/fuel');
   if (r.status !== 'ok') {
     return (
-      <Card>
+      <Card onPress={r.reason === 'noTank' ? undefined : open} accessibilityLabel={t('dashboard.range')}>
         <SectionHeader title={t('dashboard.range')} />
         <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
           <IconBubble icon={Fuel} />
           <Text variant="body" tone="secondary" style={{ flex: 1 }}>{t(`dashboard.rangeUnavailable.${r.reason}`)}</Text>
         </View>
+        {r.reason !== 'noTank' ? <Text variant="caption" tone="accent" style={{ marginTop: spacing.md, fontFamily: 'Inter_600SemiBold' }}>{t('fuel.dash.rangeAdd')}</Text> : null}
       </Card>
     );
   }
@@ -78,7 +82,7 @@ export function RangeCard({ data, moto }: { data: Dashboard; moto: Motorcycle })
   const tone = fraction < 0.15 ? 'danger' : fraction < 0.3 ? 'warning' : 'accent';
   const basis = t(r.consumptionSource === 'measured' ? 'dashboard.rangeMeasured' : 'dashboard.rangeDeclared', { value: f.consumption(r.consumptionLPer100 ?? 0) });
   return (
-    <Card>
+    <Card onPress={open} accessibilityLabel={`${t('dashboard.range')}: ${f.km(r.rangeKm ?? 0)}`}>
       <SectionHeader title={t('dashboard.range')} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
         <FuelGauge fraction={fraction} size={132} tone={tone} accessibilityLabel={`${t('dashboard.range')}: ${f.km(r.rangeKm ?? 0)}`}>
@@ -223,20 +227,24 @@ function Metric({ label, value }: { label: string; value: string }) {
 export function FuelStatsCard({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
   const f = useFormat();
+  const router = useRouter();
   const s = data.fuelStats;
+  const open = () => router.push('/fuel');
   if (s.status !== 'ok') {
+    const msg = insufficiencyMessage(s);
     return (
-      <Card>
+      <Card onPress={open} accessibilityLabel={t('dashboard.fuel')}>
         <SectionHeader title={t('dashboard.fuel')} />
-        <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }} testID="dashboard-fuel-insufficient">
           <IconBubble icon={Fuel} />
-          <Text variant="body" tone="secondary" style={{ flex: 1 }}>{t(`dashboard.fuelInsufficient.${s.reason ?? 'noRecords'}`)}</Text>
+          <Text variant="body" tone="secondary" style={{ flex: 1 }}>{t(msg.key, { count: msg.count })}</Text>
         </View>
+        <Text variant="caption" tone="accent" style={{ marginTop: spacing.md, fontFamily: 'Inter_600SemiBold' }}>{t('fuel.dash.rangeAdd')}</Text>
       </Card>
     );
   }
   return (
-    <Card>
+    <Card onPress={open} accessibilityLabel={t('dashboard.fuel')}>
       <SectionHeader title={t('dashboard.fuel')} />
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Metric label={t('dashboard.avgCons')} value={f.consumption(s.avgLPer100 ?? 0)} />
@@ -251,6 +259,55 @@ export function FuelStatsCard({ data }: { data: Dashboard }) {
         {t('dashboard.fuelMethod')}{s.ignoredFills + s.excludedIntervals > 0 ? ` ${t('dashboard.fuelIgnored', { count: s.ignoredFills + s.excludedIntervals })}` : ''}
       </Text>
     </Card>
+  );
+}
+
+/* ---------- Fuel this month + latest fill ---------- */
+export function FuelMonthCard({ data }: { data: Dashboard }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const router = useRouter();
+  const { fuelMonth: m, lastFuel: last, daysSinceFill: days } = data;
+  if (!last) {
+    return (
+      <Card onPress={() => router.push('/fuel/new')} accessibilityLabel={t('fuel.dash.none')}>
+        <SectionHeader title={t('fuel.dash.month')} />
+        <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }} testID="dashboard-fuel-empty">
+          <IconBubble icon={Fuel} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="bodyStrong">{t('fuel.dash.none')}</Text>
+            <Text variant="caption" tone="secondary">{t('fuel.dash.noneBody')}</Text>
+          </View>
+        </View>
+        <Text variant="caption" tone="accent" style={{ marginTop: spacing.md, fontFamily: 'Inter_600SemiBold' }}>{t('fuel.dash.rangeAdd')}</Text>
+      </Card>
+    );
+  }
+  const ago = days === 0 ? t('fuel.dash.today') : t('fuel.dash.daysAgo', { count: days ?? 0 });
+  return (
+    <Card onPress={() => router.push('/fuel')} accessibilityLabel={t('fuel.dash.month')}>
+      <SectionHeader title={t('fuel.dash.month')} />
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <Text variant="numeric" testID="dashboard-fuel-month" style={{ fontSize: 28, lineHeight: 34 }}>{f.money(m.spent)}</Text>
+        <Text variant="caption" tone="secondary">{m.fills > 0 ? t('fuel.dash.monthTotal', { liters: f.liters(m.liters, 1), count: m.fills }) : t('fuel.dash.empty')}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md }} testID="dashboard-last-fill">
+        <FillMark full={last.isFullTank} />
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyStrong" numberOfLines={1}>{t('fuel.dash.last')} · {t(last.isFullTank ? 'fuel.fullShort' : 'fuel.partialShort')}</Text>
+          <Text variant="caption" tone="secondary" numberOfLines={1}>{f.liters(last.liters, 2)} · {f.money(last.totalPrice)} · {f.date(last.filledOn)} ({ago})</Text>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+function FillMark({ full }: { full: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: full ? colors.accentSoft : colors.warningSoft, borderWidth: full ? 0 : 1.5, borderStyle: 'dashed', borderColor: colors.warning, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon icon={Fuel} size={20} tone={full ? 'accent' : 'warning'} />
+    </View>
   );
 }
 

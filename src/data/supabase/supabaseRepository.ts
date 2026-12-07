@@ -1,7 +1,7 @@
 import { RepoError, type Repository } from '@/data/repository';
 import { supabase } from '@/lib/supabase';
-import type { MaintenanceInput, MotorcycleInput, ScheduleInput } from '@/domain/types';
-import { mapDbError, maintenanceToRow, motorcycleToRow, scheduleToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
+import type { FuelInput, MaintenanceInput, MotorcycleInput, ScheduleInput } from '@/domain/types';
+import { mapDbError, fuelToRow, maintenanceToRow, motorcycleToRow, scheduleToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
 
 const PHOTO_BUCKET = 'motorcycle-photos';
 const RECEIPT_BUCKET = 'receipts';
@@ -59,6 +59,18 @@ export class SupabaseRepository implements Repository {
   async listFuel(id: string) {
     const rows = await this.run(() => this.db.from('fuel_records').select('*').eq('motorcycle_id', id).order('odometer', { ascending: false }).limit(LIMIT));
     return (rows ?? []).map(rowToFuel);
+  }
+  async createFuel(input: FuelInput) {
+    const row = await this.run(() => this.db.from('fuel_records').insert({ ...fuelToRow(input), user_id: this.userId }).select().single());
+    return rowToFuel(this.one(row));
+  }
+  async updateFuel(id: string, patch: Partial<FuelInput>) {
+    const row = await this.run(() => this.db.from('fuel_records').update(fuelToRow(patch)).eq('id', id).select().single());
+    return rowToFuel(this.one(row));
+  }
+  async deleteFuel(id: string) {
+    const rows = await this.run(() => this.db.from('fuel_records').delete().eq('id', id).select('id'));
+    if (!rows || (rows as unknown[]).length === 0) throw new RepoError('not_found');
   }
   async listMaintenance(id: string) {
     const rows = await this.run(() => this.db.from('maintenance_records').select('*').eq('motorcycle_id', id).order('performed_on', { ascending: false }).limit(LIMIT));

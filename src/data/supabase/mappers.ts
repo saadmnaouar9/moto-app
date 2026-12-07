@@ -1,4 +1,4 @@
-import type { Expense, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
+import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip } from '@/domain/types';
 import { RepoError } from '@/data/repository';
 
 type Row = Record<string, unknown>;
@@ -29,7 +29,17 @@ export function motorcycleToRow(p: Partial<MotorcycleInput>): Row {
 export const rowToFuel = (r: Row): FuelRecord => ({
   id: str(r.id), motorcycleId: str(r.motorcycle_id), filledOn: str(r.filled_on), odometer: num(r.odometer), liters: num(r.liters),
   totalPrice: num(r.total_price), pricePerLiter: num(r.price_per_liter), isFullTank: Boolean(r.is_full_tank), station: strOrNull(r.station),
+  notes: strOrNull(r.notes), filledTime: r.filled_time ? str(r.filled_time).slice(0, 5) : null, receiptPath: strOrNull(r.receipt_path),
 });
+export function fuelToRow(p: Partial<FuelInput>): Row {
+  const m: [keyof FuelInput, string][] = [
+    ['motorcycleId', 'motorcycle_id'], ['filledOn', 'filled_on'], ['filledTime', 'filled_time'], ['odometer', 'odometer'], ['liters', 'liters'],
+    ['totalPrice', 'total_price'], ['isFullTank', 'is_full_tank'], ['station', 'station'], ['notes', 'notes'], ['receiptPath', 'receipt_path'],
+  ];
+  const out: Row = {};
+  for (const [k, col] of m) if (k in p) out[col] = p[k];
+  return out;
+}
 export const rowToMaintenance = (r: Row): MaintenanceRecord => ({
   id: str(r.id), motorcycleId: str(r.motorcycle_id), scheduleId: strOrNull(r.schedule_id), serviceType: str(r.service_type) as MaintenanceRecord['serviceType'],
   title: str(r.title), performedOn: str(r.performed_on), mileage: num(r.mileage), cost: num(r.cost), notes: strOrNull(r.notes), receiptPath: strOrNull(r.receipt_path),
@@ -74,7 +84,9 @@ export function mapDbError(e: unknown): RepoError {
   if (e instanceof RepoError) return e;
   const err = (e ?? {}) as { code?: string; message?: string; details?: string; name?: string; status?: number };
   const text = `${err.message ?? ''} ${err.details ?? ''}`.toLowerCase();
-  if (err.code === '23505') return new RepoError('duplicate_registration');
+  if (err.code === '23505') return new RepoError(text.includes('fuel_records_moto_odometer_uq') ? 'fuel_duplicate_odometer' : 'duplicate_registration');
+  if (text.includes('fuel_future_date')) return new RepoError('fuel_future_date');
+  if (text.includes('fuel_odometer_inconsistent')) return new RepoError('fuel_odometer_order');
   if (err.code === '23514' || err.code === '23503' || err.code === '22P02' || err.code === '22003') return new RepoError('invalid_data');
   if (err.code === 'PGRST116') return new RepoError('not_found');
   if (err.code === '42501' || err.status === 401 || err.status === 403 || text.includes('row-level security') || text.includes('jwt')) return new RepoError('unauthorized');

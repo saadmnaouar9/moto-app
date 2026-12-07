@@ -58,6 +58,7 @@ export function buildDemoData(today: Date = new Date()): DemoData {
         filledOn: addDays(now, -daysAgo), odometer: odo, liters, totalPrice: round(liters * price, 2),
         pricePerLiter: round((liters * price) / liters, 3), isFullTank: full,
         station: STATIONS[Math.floor(rand() * STATIONS.length)],
+        notes: null, filledTime: null, receiptPath: null,
       });
     }
     return odo;

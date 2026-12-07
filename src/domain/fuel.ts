@@ -31,7 +31,9 @@ export interface FuelStats {
   totalLiters: number;
   totalSpent: number;
   fillCount: number;
-  /** Records skipped because their odometer did not increase (duplicates / typos). */
+  /** Full fills that were usable (consumption needs at least two). */
+  fullFills: number;
+  /** Records skipped because their odometer did not increase or their date went backwards (duplicates / typos). */
   ignoredFills: number;
   /** Intervals excluded from averages as implausible. */
   excludedIntervals: number;
@@ -47,7 +49,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export function computeFuelStats(records: readonly FuelRecord[]): FuelStats {
   const empty: FuelStats = {
     status: 'insufficient', intervals: [], avgLPer100: null, lastLPer100: null, costPerKm: null,
-    avgPricePerLiter: null, totalLiters: 0, totalSpent: 0, fillCount: 0, ignoredFills: 0, excludedIntervals: 0,
+    avgPricePerLiter: null, totalLiters: 0, totalSpent: 0, fillCount: 0, fullFills: 0, ignoredFills: 0, excludedIntervals: 0,
   };
   if (records.length === 0) return { ...empty, reason: 'noRecords' };
 
@@ -55,7 +57,9 @@ export function computeFuelStats(records: readonly FuelRecord[]): FuelStats {
   const usable: FuelRecord[] = [];
   let ignored = 0;
   for (const r of sorted) {
-    if (r.liters <= 0 || usable.length && r.odometer <= usable[usable.length - 1].odometer) ignored++;
+    const prev = usable[usable.length - 1];
+    // Not usable: no litres, odometer did not advance (duplicate / typo), or the date runs backwards while the odometer advances.
+    if (r.liters <= 0 || (prev && (r.odometer <= prev.odometer || r.filledOn < prev.filledOn))) ignored++;
     else usable.push(r);
   }
 
@@ -91,6 +95,7 @@ export function computeFuelStats(records: readonly FuelRecord[]): FuelStats {
     cost = 0;
   }
 
+  base.fullFills = fullCount;
   if (intervals.length === 0) {
     return { ...base, reason: fullCount < 2 ? 'needTwoFullFills' : 'noValidInterval', excludedIntervals: excluded };
   }

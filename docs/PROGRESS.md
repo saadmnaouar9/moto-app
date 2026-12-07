@@ -137,6 +137,54 @@ Screenshots: `docs/screenshots/phase4/`.
 - Nothing ran against a real Supabase project (SupabaseRepository = mapper tests + PGlite schema tests only); no device/emulator run; screenshots are web renders; receipt upload exercised via the web file chooser against demo data, not real Storage.
 - Receipts are images only (JPEG/PNG/WebP); the bucket also allows PDF but the picker does not offer it.
 - Saving a record plus its auto-created reminder is two requests (rolled back best-effort on failure), not one DB transaction.
-- Deleting the only record linked to a reminder leaves the reminder with its stored values (delete it from Reminders if unwanted).
+- ~~Deleting the only record linked to a reminder leaves the reminder with stale values~~ — fixed in Phase 5 (see below).
 - The "due soon" window (300 km / 7 days) is fixed, not user-configurable yet.
 - Dates are masked text fields, not native pickers. Arabic RTL layout still needs an app restart to apply.
+
+## Phase 5 — Fuel management
+
+**Records**: add / details / edit / delete (confirmation) / search + filters (text, full/partial, period, explicit date range), isolated per
+selected motorcycle. Fields: date, time, odometer, litres, total price, price per litre (always derived, 3 decimals), full/partial, station,
+notes, optional receipt (private `receipts` bucket, same pipeline as maintenance). Validation (fr/en/ar): positive litres, non-negative price,
+integer odometer, valid date/time, no future date, no duplicate odometer, odometer must follow date order.
+
+**Calculations** (`src/domain/fuel.ts`, `fuelAnalysis.ts`, pure + unit-tested): consumption from full-to-full intervals only (partial fills are
+added to the closing full fill and never start/end an interval); spending by period and by month; average price/L; cost per km; range estimate;
+consumption trend (needs ≥3 intervals) and price trend (≥3 fills). Contradictory entries (odometer not advancing, date going backwards) are skipped
+and counted; implausible intervals (missed fill) are excluded and explained. Insufficient data shows what is missing (e.g. "1 more full fill"), never a number.
+
+**Screens**: `/fuel` (range, consumption, spending with period switch + 6-month bars, latest fills), `/fuel/history`, `/fuel/new`, `/fuel/[id]`, `/fuel/[id]/edit`.
+Full fills = solid accent bubble + "Complet"; partial = dashed amber bubble + "Partiel". Reached from the dashboard (fuel quick action is now live;
+range, fuel and monthly-fuel cards open it).
+
+**Dashboard**: new "Carburant ce mois-ci" card (monthly fuel spend from the records + latest fill and its age), range/consumption cards with
+honest empty/insufficient states and an add-a-fill action.
+
+**Expenses**: one fuel record = one `fuel` expense (DB trigger `sync_expense_from_fuel`; demo mirrors it, including zero-price fills). Writes are
+atomic: a failed save leaves neither record nor expense, and retrying yields exactly one of each. `checkFuelExpenseSync` detects drift (missing /
+mismatched / duplicate / orphan mirrors); `resyncFuelExpenses` (and a "Réparer" banner on the fuel screen) rebuilds missing or stale mirrors without duplicating.
+
+**Phase 4 limitation resolved**: deleting (or re-pointing) the only record linked to a reminder now freezes the reminder at the state it had, so it
+becomes a normal independent reminder (same due values, still editable). Reminders with other linked records, or none, are untouched. The delete dialog says so.
+
+**Data**: migration `20261207000007` (time, receipt path, unique odometer per motorcycle, future-date + odometer/date-order trigger). Seed data unchanged in shape.
+
+### Verification
+| Check | Result |
+|---|---|
+| `tsc --noEmit` / `expo lint` | clean / clean (0 warnings) |
+| Jest | 371 tests / 16 suites (new: fuel domain + repository + sync failure/recovery 47, fuel screens/dashboard dark+light+fr/en/ar 49, reminder independence 6) |
+| `npm run test:db` (PGlite) | 41/41 (13 new fuel tests: fields, CHECKs, duplicate odometer, order, future date, ownership, expense 1:1 incl. zero price, failure + drift recovery, cascade) |
+| Browser suite Phase 5, dark+light | 79/79 (auth protection, quick action, validation, live price/L, save → one expense, edit in place, delete + confirm, history filters, partial vs full, empty/insufficient states on a new bike, EN + AR) |
+| Regression browser suites (Phase 4 / 3 / 2) | 104/104, 68/68, 68/68 |
+| Android export | succeeds |
+
+Screenshots: `docs/screenshots/phase5/` (dark + light).
+
+### Not verified / known limits
+- Nothing ran against a real Supabase project (SupabaseRepository = mapper + PGlite schema tests); no device/emulator run; screenshots are web renders; receipts exercised only with demo data.
+- Arabic RTL mirroring is not applied on web and otherwise needs an app restart (pre-existing behaviour); Arabic was checked for text only.
+- Range is an estimate (no gauge reading); it is flagged unreliable after many km without a full fill.
+- Orphan/duplicate fuel expenses are reported but cannot be removed from the app (no expense-delete API yet; Phase 6+ expenses module).
+- Time is stored as a plain local time without timezone; the DB tolerates a one-day clock skew for "no future date".
+- Dates/times are masked text fields, not native pickers.

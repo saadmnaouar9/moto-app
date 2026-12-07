@@ -15,7 +15,7 @@ import { buildDashboard } from '@/domain/dashboard';
 import { useMotorcycleBundle, useSelectedMotorcycle } from '@/features/garage/queries';
 import { useAuth } from '@/store/auth';
 import { spacing } from '@/theme/tokens';
-import { ActivityCard, FuelStatsCard, HeroCard, MonthExpensesCard, NextMaintenanceCard, QUICK_ICONS, QuickActions, RangeCard } from './cards';
+import { ActivityCard, FuelMonthCard, FuelStatsCard, HeroCard, MonthExpensesCard, NextMaintenanceCard, QUICK_ICONS, QuickActions, RangeCard } from './cards';
 import { MotorcycleSwitcher } from './MotorcycleSwitcher';
 
 function DashboardSkeleton() {
@@ -80,10 +80,11 @@ export function Dashboard() {
         {section(1, <RangeCard data={data} moto={selected} />)}
         {section(2, <NextMaintenanceCard data={data} />)}
         {section(3, <MonthExpensesCard data={data} />)}
-        {section(4, <FuelStatsCard data={data} />)}
-        {section(5, <ActivityCard items={data.activity} />)}
-        {section(6, <QuickActions actions={[
-          { key: 'fuel', icon: QUICK_ICONS.fuel, label: t('dashboard.quickFuel') },
+        {section(4, <FuelMonthCard data={data} />)}
+        {section(5, <FuelStatsCard data={data} />)}
+        {section(6, <ActivityCard items={data.activity} />)}
+        {section(7, <QuickActions actions={[
+          { key: 'fuel', icon: QUICK_ICONS.fuel, label: t('dashboard.quickFuel'), onPress: () => router.push('/fuel/new') },
           { key: 'maintenance', icon: QUICK_ICONS.maintenance, label: t('dashboard.quickMaintenance'), onPress: () => router.push('/service/new') },
           { key: 'expense', icon: QUICK_ICONS.expense, label: t('dashboard.quickExpense') },
           { key: 'trip', icon: QUICK_ICONS.trip, label: t('dashboard.quickTrip') },

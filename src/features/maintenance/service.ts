@@ -2,6 +2,21 @@ import type { Repository } from '@/data/repository';
 import { scheduleFromRecord } from '@/domain/maintenance';
 import type { MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, ScheduleInput } from '@/domain/types';
 
+/**
+ * A reminder derives its state from its latest linked record. When the LAST linked record goes away (deleted, or
+ * re-pointed at another reminder) the reminder would silently fall back to stale stored values. Instead it is
+ * frozen at the state it had, so it becomes a normal independent reminder: it keeps its due values, is still
+ * editable, and nothing the user created is lost. No-op while another record is still linked.
+ */
+async function keepReminderIndependent(repo: Repository, record: MaintenanceRecord, scheduleId: string | null | undefined): Promise<void> {
+  if (!scheduleId) return;
+  const all = await repo.listMaintenance(record.motorcycleId);
+  if (all.some((x) => x.scheduleId === scheduleId && x.id !== record.id)) return;
+  await repo.updateSchedule(scheduleId, {
+    lastDoneMileage: record.mileage, lastDoneOn: record.performedOn, nextDueMileage: record.nextDueMileage, nextDueOn: record.nextDueOn,
+  });
+}
+
 export interface SaveMaintenanceArgs {
   /** Present when editing. */
   existing?: MaintenanceRecord;
@@ -32,6 +47,9 @@ export async function saveMaintenance(repo: Repository, { existing, input, newRe
     }
   }
 
+  // Re-pointing the record away from its reminder (to another one, or to none) must not strand that reminder.
+  if (existing?.scheduleId && existing.scheduleId !== base.scheduleId) await keepReminderIndependent(repo, existing, existing.scheduleId);
+
   let saved: MaintenanceRecord;
   try {
     saved = existing ? await repo.updateMaintenance(existing.id, base) : await repo.createMaintenance(base);
@@ -55,8 +73,12 @@ export async function saveMaintenance(repo: Repository, { existing, input, newRe
   return { record: saved, receiptFailed, createdSchedule };
 }
 
-/** Deletes the record (its mirrored expense goes with it), then its receipt best-effort. A linked reminder is kept. */
+/**
+ * Deletes the record (its mirrored expense goes with it), then its receipt best-effort.
+ * A linked reminder is KEPT as an independent reminder (see keepReminderIndependent), never deleted or left stale.
+ */
 export async function deleteMaintenance(repo: Repository, r: MaintenanceRecord): Promise<void> {
+  await keepReminderIndependent(repo, r, r.scheduleId);
   await repo.deleteMaintenance(r.id);
   if (r.receiptPath) void repo.removeReceipt(r.receiptPath).catch(() => undefined);
 }

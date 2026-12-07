@@ -42,3 +42,16 @@ export function isoToDateInput(iso: string | null): string {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
+
+/** Progressive mask while typing: "0930" -> "09:30". */
+export function maskTimeInput(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 4);
+  return d.length <= 2 ? d : `${d.slice(0, 2)}:${d.slice(2)}`;
+}
+
+/** "09:30" -> "09:30" (24 h). '' -> null, invalid ("25:00", "9:5") -> undefined. */
+export function parseTimeInput(raw: string): string | null | undefined {
+  const s = raw.trim();
+  if (!s) return null;
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : undefined;
+}

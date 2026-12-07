@@ -79,7 +79,13 @@ export interface FuelRecord {
   pricePerLiter: number;
   isFullTank: boolean;
   station: string | null;
+  notes: string | null;
+  /** 'HH:mm' (24 h) or null when the user did not record a time. */
+  filledTime: string | null;
+  receiptPath: string | null;
 }
+/** What the user provides. `pricePerLiter` is always computed from total/litres (the database generates it too). */
+export type FuelInput = Omit<FuelRecord, 'id' | 'pricePerLiter'>;
 
 export interface Trip {
   id: string;

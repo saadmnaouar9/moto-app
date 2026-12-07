@@ -43,6 +43,11 @@ export function formatMonthYear(key: string, lang: Language): string {
   return new Intl.DateTimeFormat(LOCALE[lang], { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1));
 }
 
+export function formatMonthShort(key: string, lang: Language): string {
+  const [y, m] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat(LOCALE[lang], { month: 'short' }).format(new Date(y, m - 1, 1));
+}
+
 /** Bound formatters following the user's language. */
 export function useFormat() {
   const lang = useSettings((s) => s.language);
@@ -57,5 +62,6 @@ export function useFormat() {
     date: (iso: string) => formatDate(iso, lang),
     dateShort: (iso: string) => formatDateShort(iso, lang),
     monthYear: (key: string) => formatMonthYear(key, lang),
+    monthShort: (key: string) => formatMonthShort(key, lang),
   };
 }

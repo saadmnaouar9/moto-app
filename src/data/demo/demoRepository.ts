@@ -1,6 +1,8 @@
 import { buildDemoData } from '@/data/demo/seed';
-import { RepoError, validateMaintenanceInput, validateMotorcycleInput, validateScheduleInput, type Repository } from '@/data/repository';
-import type { DemoData, Expense, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput } from '@/domain/types';
+import { RepoError, validateFuelInput, validateMaintenanceInput, validateMotorcycleInput, validateScheduleInput, type Repository } from '@/data/repository';
+import { toISODate } from '@/domain/dates';
+import { findFuelConflict, pricePerLiter } from '@/domain/fuelAnalysis';
+import type { DemoData, Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput } from '@/domain/types';
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -12,6 +14,8 @@ export class DemoRepository implements Repository {
   private seq = 100;
   /** Test hook: make the next call(s) fail like a flaky network. */
   failNext = 0;
+  /** Test hook: the mirrored-expense step of the next fuel write fails; like a DB transaction, the whole write is rolled back. */
+  failExpenseSyncNext = 0;
 
   constructor(today: Date = new Date(), private latencyMs = 220) {
     this.db = buildDemoData(today);
@@ -146,6 +150,87 @@ export class DemoRepository implements Repository {
     this.findRecord(id);
     this.db.maintenanceRecords = this.db.maintenanceRecords.filter((r) => r.id !== id);
     this.db.expenses = this.db.expenses.filter((e) => !(e.sourceTable === 'maintenance_records' && e.sourceId === id));
+  }
+
+  /* ---- fuel: same invariants as migration 0007 (CHECKs, unique odometer, date/odometer order, expense mirror) ---- */
+
+  private findFuel(id: string): FuelRecord {
+    const r = this.db.fuelRecords.find((x) => x.id === id);
+    if (!r) throw new RepoError('not_found');
+    return r;
+  }
+  /** Triggers check_fuel + the unique index, evaluated against the row AFTER the write. */
+  private assertFuelRules(r: Pick<FuelRecord, 'filledOn' | 'odometer' | 'motorcycleId'>, selfId?: string) {
+    if (!this.db.motorcycles.some((m) => m.id === r.motorcycleId)) throw new RepoError('invalid_data', 'motorcycle');
+    const others = this.db.fuelRecords.filter((x) => x.motorcycleId === r.motorcycleId && x.id !== selfId);
+    // The DB tolerates a one-day skew between the device and the server clock.
+    const c = findFuelConflict(r, others, toISODate(new Date(Date.now() + 86_400_000)));
+    if (c?.conflict === 'futureDate') throw new RepoError('fuel_future_date');
+    if (c?.conflict === 'duplicateOdometer') throw new RepoError('fuel_duplicate_odometer');
+    if (c) throw new RepoError('fuel_odometer_order');
+  }
+  /** Trigger sync_expense_from_fuel: exactly one 'fuel' expense per record (zero-cost fills included). */
+  private syncFuelExpense(r: FuelRecord) {
+    if (this.failExpenseSyncNext > 0) {
+      this.failExpenseSyncNext--;
+      throw new RepoError('unknown', 'expense sync failed');
+    }
+    const rest = this.db.expenses.filter((e) => !(e.sourceTable === 'fuel_records' && e.sourceId === r.id));
+    rest.push({
+      id: `exp-${r.id}`, motorcycleId: r.motorcycleId, category: 'fuel', amount: r.totalPrice, spentOn: r.filledOn,
+      description: r.station, sourceTable: 'fuel_records', sourceId: r.id,
+    });
+    this.db.expenses = rest;
+  }
+
+  async createFuel(input: FuelInput) {
+    await this.tick();
+    validateFuelInput(input);
+    this.assertFuelRules(input);
+    const r: FuelRecord = { ...input, id: `fuel-new-${++this.seq}`, pricePerLiter: pricePerLiter(input.totalPrice, input.liters) ?? 0 };
+    const snapshot = { fuel: this.db.fuelRecords, expenses: this.db.expenses, mileage: this.find(r.motorcycleId).currentMileage };
+    this.db.fuelRecords = [...this.db.fuelRecords, r];
+    try {
+      this.bumpMileage(r.motorcycleId, r.odometer);
+      this.syncFuelExpense(r);
+    } catch (e) {
+      this.rollbackFuel(snapshot, r.motorcycleId);
+      throw e;
+    }
+    return clone(r);
+  }
+
+  async updateFuel(id: string, patch: Partial<FuelInput>) {
+    await this.tick();
+    const cur = this.findFuel(id);
+    if (patch.motorcycleId !== undefined && patch.motorcycleId !== cur.motorcycleId) throw new RepoError('invalid_data', 'motorcycle');
+    validateFuelInput(patch);
+    const next: FuelRecord = { ...cur, ...patch };
+    next.pricePerLiter = pricePerLiter(next.totalPrice, next.liters) ?? 0;
+    if (patch.filledOn !== undefined || patch.odometer !== undefined) this.assertFuelRules(next, id);
+    const snapshot = { fuel: this.db.fuelRecords, expenses: this.db.expenses, mileage: this.find(cur.motorcycleId).currentMileage };
+    this.db.fuelRecords = this.db.fuelRecords.map((x) => (x.id === id ? next : x));
+    try {
+      this.bumpMileage(next.motorcycleId, next.odometer);
+      this.syncFuelExpense(next);
+    } catch (e) {
+      this.rollbackFuel(snapshot, cur.motorcycleId);
+      throw e;
+    }
+    return clone(next);
+  }
+
+  async deleteFuel(id: string) {
+    await this.tick();
+    this.findFuel(id);
+    this.db.fuelRecords = this.db.fuelRecords.filter((r) => r.id !== id);
+    this.db.expenses = this.db.expenses.filter((e) => !(e.sourceTable === 'fuel_records' && e.sourceId === id));
+  }
+
+  private rollbackFuel(s: { fuel: FuelRecord[]; expenses: Expense[]; mileage: number }, motorcycleId: string) {
+    this.db.fuelRecords = s.fuel;
+    this.db.expenses = s.expenses;
+    this.find(motorcycleId).currentMileage = s.mileage;
   }
 
   async createSchedule(input: ScheduleInput) {
