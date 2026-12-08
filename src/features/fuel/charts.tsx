@@ -2,13 +2,12 @@ import React from 'react';
 import { View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Text } from '@/components/ui/Text';
-import type { FuelMonth } from '@/domain/fuelAnalysis';
 import { useFormat } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
 /** Monthly fuel spending, oldest → newest; the current month is the accent bar, empty months stay visible as a stub. */
-export function MonthBars({ months, height = 96 }: { months: readonly FuelMonth[]; height?: number }) {
+export function MonthBars({ months, height = 96 }: { months: readonly { key: string; spent: number }[]; height?: number }) {
   const f = useFormat();
   const { colors } = useTheme();
   const max = Math.max(...months.map((m) => m.spent), 1);

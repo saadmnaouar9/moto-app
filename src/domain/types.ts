@@ -10,10 +10,13 @@ export const SERVICE_TYPES: readonly ServiceType[] = [
   'general_service', 'repair', 'custom',
 ];
 
-export type ExpenseCategory = 'fuel' | 'maintenance' | 'repair' | 'insurance' | 'registration' | 'equipment' | 'other';
+export type ExpenseCategory = 'fuel' | 'maintenance' | 'repair' | 'insurance' | 'registration' | 'equipment' | 'accessories' | 'other';
 export const EXPENSE_CATEGORIES: readonly ExpenseCategory[] = [
-  'fuel', 'maintenance', 'repair', 'insurance', 'registration', 'equipment', 'other',
+  'fuel', 'maintenance', 'repair', 'insurance', 'registration', 'equipment', 'accessories', 'other',
 ];
+/** Fuel and maintenance expenses exist ONLY as mirrors of their records (never typed by hand, so they can't be double-entered). */
+export const AUTOMATIC_ONLY_CATEGORIES: readonly ExpenseCategory[] = ['fuel', 'maintenance'];
+export const MANUAL_EXPENSE_CATEGORIES: readonly ExpenseCategory[] = EXPENSE_CATEGORIES.filter((c) => !AUTOMATIC_ONLY_CATEGORIES.includes(c));
 
 export interface Motorcycle {
   id: string;
@@ -130,6 +133,8 @@ export interface Expense {
   sourceTable: 'fuel_records' | 'maintenance_records' | null;
   sourceId: string | null;
 }
+/** Manual expenses only; automatic ones are created from their source record. */
+export type ExpenseInput = Omit<Expense, 'id' | 'sourceTable' | 'sourceId'>;
 
 export interface DocumentCategory {
   id: string;
@@ -152,7 +157,9 @@ export interface MotoDocument {
   issuedOn: string | null;
   expiresOn: string | null;
   reminderDaysBefore: number;
+  notes: string | null;
 }
+export type DocumentInput = Omit<MotoDocument, 'id'>;
 
 export interface DemoData {
   userId: string;

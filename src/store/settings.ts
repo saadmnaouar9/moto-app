@@ -11,10 +11,13 @@ export interface SettingsState {
   currency: string;
   hapticsEnabled: boolean;
   selectedMotorcycleId: string | null;
+  /** Default "warn me N days before expiry" proposed for new documents (each document keeps its own value). */
+  documentWarningDays: number;
   setThemePreference: (t: ThemePreference) => void;
   setLanguage: (l: Language) => void;
   setHapticsEnabled: (v: boolean) => void;
   setSelectedMotorcycleId: (id: string | null) => void;
+  setDocumentWarningDays: (days: number) => void;
 }
 
 export const useSettings = create<SettingsState>()(
@@ -25,10 +28,12 @@ export const useSettings = create<SettingsState>()(
       currency: 'MAD',
       hapticsEnabled: true,
       selectedMotorcycleId: null,
+      documentWarningDays: 30,
       setThemePreference: (themePreference) => set({ themePreference }),
       setLanguage: (language) => set({ language }),
       setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
       setSelectedMotorcycleId: (selectedMotorcycleId) => set({ selectedMotorcycleId }),
+      setDocumentWarningDays: (days) => set({ documentWarningDays: Number.isInteger(days) && days >= 0 && days <= 365 ? days : 30 }),
     }),
     { name: 'motocare-settings', storage: createJSONStorage(() => AsyncStorage), version: 1 },
   ),

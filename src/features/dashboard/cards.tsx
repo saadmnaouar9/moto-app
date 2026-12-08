@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Fuel, Navigation, Plus, Receipt, Route, TrendingDown, TrendingUp, Wrench, type LucideIcon } from 'lucide-react-native';
+import { FolderOpen, Fuel, Navigation, Plus, Receipt, Route, TrendingDown, TrendingUp, Wrench, type LucideIcon } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -17,10 +17,14 @@ import { StackedBar } from '@/components/ui/StackedBar';
 import { Text } from '@/components/ui/Text';
 import type { ActivityItem } from '@/domain/activity';
 import type { Dashboard } from '@/domain/dashboard';
+import { documentState, type DocumentSummary } from '@/domain/documents';
 import { bindingLimit, type DueInfo, type MaintenanceStatus } from '@/domain/maintenance';
-import type { ExpenseCategory, Motorcycle } from '@/domain/types';
+import type { Motorcycle } from '@/domain/types';
 import { insufficiencyMessage } from '@/features/fuel/meta';
 import { MotoPhoto } from '@/features/garage/MotoPhoto';
+import { categoryColor } from '@/features/expenses/meta';
+import { CategoryBubble, SourceBadge } from '@/features/expenses/rows';
+import { StatusBadge } from '@/features/documents/rows';
 import { useFormat } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -170,10 +174,6 @@ export function NextMaintenanceCard({ data }: { data: Dashboard }) {
 }
 
 /* ---------- Monthly expenses ---------- */
-export function categoryColor(cat: ExpenseCategory, chart: readonly string[]): string {
-  const idx: Record<ExpenseCategory, number> = { maintenance: 0, fuel: 1, insurance: 2, repair: 3, registration: 4, equipment: 5, other: 6 };
-  return chart[idx[cat]];
-}
 
 export function MonthExpensesCard({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
@@ -209,6 +209,76 @@ export function MonthExpensesCard({ data }: { data: Dashboard }) {
         </>
       ) : (
         <Text variant="caption" tone="secondary" style={{ marginTop: spacing.sm }}>{t('dashboard.noExpenses')}</Text>
+      )}
+    </Card>
+  );
+}
+
+/* ---------- Recent expenses ---------- */
+
+export function RecentExpensesCard({ data }: { data: Dashboard }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const router = useRouter();
+  const list = data.recentExpenses;
+  return (
+    <Card testID="dashboard-recent-expenses">
+      <SectionHeader title={t('dashboard.recentExpenses')} actionLabel={list.length > 0 ? t('expenses.viewAll') : undefined} onAction={() => router.navigate('/expenses')} />
+      {list.length === 0 ? (
+        <Text variant="caption" tone="secondary">{t('dashboard.noRecentExpenses')}</Text>
+      ) : (
+        <View style={{ gap: spacing.md }}>
+          {list.map((e) => (
+            <PressableScale key={e.id} haptic="tap" scaleTo={0.99} accessibilityLabel={`${e.description || t(`categories.${e.category}`)}, ${f.money(e.amount)}`} onPress={() => router.push({ pathname: '/expense/[id]', params: { id: e.id } })}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <CategoryBubble category={e.category} size={36} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>{e.description || t(`categories.${e.category}`)}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <Text variant="caption" tone="tertiary">{f.dateShort(e.spentOn)}</Text>
+                  <SourceBadge expense={e} />
+                </View>
+              </View>
+              <Text variant="bodyStrong">{f.money(e.amount)}</Text>
+            </PressableScale>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/* ---------- Documents ---------- */
+
+/** Expired and soon-to-expire documents of this motorcycle (and the user's general ones). Real data only. */
+export function DocumentsCard({ summary, today, onOpen, onAdd }: { summary: DocumentSummary; today: string; onOpen: (id?: string) => void; onAdd: () => void }) {
+  const { t } = useTranslation();
+  const urgent = [...summary.expired, ...summary.expiringSoon];
+  return (
+    <Card testID="dashboard-documents">
+      <SectionHeader title={t('dashboard.documents')} actionLabel={summary.total > 0 ? t('expenses.viewAll') : undefined} onAction={() => onOpen()} />
+      {summary.total === 0 ? (
+        <View style={{ gap: spacing.md }}>
+          <Text variant="caption" tone="secondary">{t('dashboard.noDocuments')}</Text>
+          <Button label={t('documents.add')} icon={Plus} variant="secondary" fullWidth onPress={onAdd} />
+        </View>
+      ) : urgent.length === 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <IconBubble icon={FolderOpen} />
+          <Text variant="body" tone="secondary" style={{ flex: 1 }}>{t('dashboard.documentsOk', { count: summary.total })}</Text>
+        </View>
+      ) : (
+        <View style={{ gap: spacing.md }}>
+          {urgent.slice(0, 3).map((d) => (
+            <PressableScale key={d.id} haptic="tap" scaleTo={0.99} accessibilityLabel={d.title} onPress={() => onOpen(d.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>{d.title}</Text>
+                <StatusBadge state={documentState(d, today)} />
+              </View>
+            </PressableScale>
+          ))}
+          {urgent.length > 3 ? <Text variant="caption" tone="tertiary">{t('dashboard.moreDocuments', { count: urgent.length - 3 })}</Text> : null}
+        </View>
       )}
     </Card>
   );

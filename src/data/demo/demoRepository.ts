@@ -1,11 +1,21 @@
 import { buildDemoData } from '@/data/demo/seed';
-import { RepoError, validateFuelInput, validateMaintenanceInput, validateMotorcycleInput, validateScheduleInput, validateTripInput, type Repository } from '@/data/repository';
+import { RepoError, checkDocumentBytes, validateDocumentInput, validateExpenseInput, validateFuelInput, validateMaintenanceInput, validateMotorcycleInput, validateScheduleInput, validateTripInput, type DocumentFileInput, type Repository } from '@/data/repository';
+import { mimeToExt } from '@/domain/documents';
 import { toISODate } from '@/domain/dates';
 import { findFuelConflict, pricePerLiter } from '@/domain/fuelAnalysis';
 import { findTripConflict } from '@/domain/trips';
-import type { DemoData, Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip, TripInput } from '@/domain/types';
+import type { DemoData, DocumentInput, Expense, ExpenseInput, FuelInput, MotoDocument, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip, TripInput } from '@/domain/types';
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+/** Placeholder shown for the seeded sample documents (they have no real file). */
+const SAMPLE_FILE_URL = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="560" viewBox="0 0 420 560"><rect width="420" height="560" fill="#f4f1ee"/><rect x="28" y="28" width="364" height="504" rx="10" fill="#fff" stroke="#d8d2cc"/><rect x="56" y="64" width="150" height="14" rx="4" fill="#FF6B35"/><g fill="#d8d2cc"><rect x="56" y="110" width="308" height="8" rx="3"/><rect x="56" y="134" width="270" height="8" rx="3"/><rect x="56" y="158" width="290" height="8" rx="3"/><rect x="56" y="206" width="308" height="8" rx="3"/><rect x="56" y="230" width="220" height="8" rx="3"/></g><text x="210" y="470" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#b9b0a8">DEMO</text></svg>',
+)}`;
+const toBase64 = (b: Uint8Array) => {
+  let bin = '';
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** In-memory backend for development / demo mode. Lives only in RAM and is rebuilt on every demo sign-in. */
@@ -17,6 +27,10 @@ export class DemoRepository implements Repository {
   failNext = 0;
   /** Test hook: the mirrored-expense step of the next fuel write fails; like a DB transaction, the whole write is rolled back. */
   failExpenseSyncNext = 0;
+  /** Test hook: the next file upload(s) fail after validation (flaky storage). */
+  failUploadNext = 0;
+  /** Demo "bucket", separate from any real storage: object path -> bytes + stored time. Lives in RAM only. */
+  private files = new Map<string, { bytes: Uint8Array; mime: string; at: number }>();
 
   constructor(today: Date = new Date(), private latencyMs = 220) {
     this.db = buildDemoData(today);
@@ -303,6 +317,102 @@ export class DemoRepository implements Repository {
     this.db.maintenanceSchedules = this.db.maintenanceSchedules.filter((s) => s.id !== id);
     for (const r of this.db.maintenanceRecords) if (r.scheduleId === id) r.scheduleId = null;
   }
+
+  /* ---- manual expenses: same rules as migration 0009 (guard_expense + expense_manual_rules) ---- */
+
+  private findExpense(id: string): Expense {
+    const e = this.db.expenses.find((x) => x.id === id);
+    if (!e) throw new RepoError('not_found');
+    return e;
+  }
+  private assertExpenseLinks(motorcycleId: string | null) {
+    if (motorcycleId && !this.db.motorcycles.some((m) => m.id === motorcycleId)) throw new RepoError('invalid_data', 'motorcycle');
+  }
+  async createExpense(input: ExpenseInput) {
+    await this.tick();
+    // The DB tolerates a one-day skew between the device and the server clock.
+    validateExpenseInput(input, toISODate(new Date()));
+    this.assertExpenseLinks(input.motorcycleId);
+    const e: Expense = { ...input, id: `exp-man-new-${++this.seq}`, sourceTable: null, sourceId: null };
+    this.db.expenses = [...this.db.expenses, e];
+    return clone(e);
+  }
+  async updateExpense(id: string, patch: Partial<ExpenseInput>) {
+    await this.tick();
+    const cur = this.findExpense(id);
+    if (cur.sourceTable) throw new RepoError('expense_automatic');
+    const next: Expense = { ...cur, ...patch };
+    validateExpenseInput(next, toISODate(new Date()));
+    if ('motorcycleId' in patch) this.assertExpenseLinks(next.motorcycleId);
+    this.db.expenses = this.db.expenses.map((x) => (x.id === id ? next : x));
+    return clone(next);
+  }
+  async deleteExpense(id: string) {
+    await this.tick();
+    if (this.findExpense(id).sourceTable) throw new RepoError('expense_automatic');
+    this.db.expenses = this.db.expenses.filter((x) => x.id !== id);
+  }
+
+  /* ---- documents: same invariants as the DB (CHECKs, one file per document, category ownership) ---- */
+
+  private findDocument(id: string): MotoDocument {
+    const d = this.db.documents.find((x) => x.id === id);
+    if (!d) throw new RepoError('not_found');
+    return d;
+  }
+  private assertDocumentRules(d: DocumentInput, selfId?: string) {
+    validateDocumentInput(d);
+    this.assertExpenseLinks(d.motorcycleId);
+    if (!this.db.documentCategories.some((c) => c.id === d.categoryId)) throw new RepoError('invalid_data', 'category');
+    if (!d.filePath.startsWith(`${this.db.userId}/`)) throw new RepoError('invalid_data', 'filePath');
+    if (this.db.documents.some((x) => x.id !== selfId && x.filePath === d.filePath)) throw new RepoError('invalid_data', 'file');
+  }
+  async listDocumentCategories() { await this.tick(); return clone(this.db.documentCategories); }
+  async listDocuments() { await this.tick(); return clone(this.db.documents); }
+  async createDocument(input: DocumentInput) {
+    await this.tick();
+    this.assertDocumentRules(input);
+    const d: MotoDocument = { ...input, title: input.title.trim(), id: `doc-new-${++this.seq}` };
+    this.db.documents = [...this.db.documents, d];
+    return clone(d);
+  }
+  async updateDocument(id: string, patch: Partial<DocumentInput>) {
+    await this.tick();
+    const cur = this.findDocument(id);
+    const next: MotoDocument = { ...cur, ...patch };
+    if (patch.title !== undefined) next.title = patch.title.trim();
+    this.assertDocumentRules(next, id);
+    this.db.documents = this.db.documents.map((x) => (x.id === id ? next : x));
+    return clone(next);
+  }
+  async deleteDocument(id: string) {
+    await this.tick();
+    this.findDocument(id);
+    this.db.documents = this.db.documents.filter((x) => x.id !== id);
+  }
+  async uploadDocumentFile(file: DocumentFileInput) {
+    await this.tick();
+    const mime = checkDocumentBytes(file);
+    if (this.failUploadNext > 0) {
+      this.failUploadNext--;
+      throw new RepoError('upload_failed');
+    }
+    const path = `${this.db.userId}/doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${mimeToExt(mime)}`;
+    this.files.set(path, { bytes: file.bytes.slice(), mime, at: Date.now() });
+    return path;
+  }
+  async removeDocumentFile(path: string) {
+    if (path.startsWith(`${this.db.userId}/`)) this.files.delete(path);
+  }
+  async resolveDocumentUrl(path: string) {
+    const f = this.files.get(path);
+    if (f) return `data:${f.mime};base64,${toBase64(f.bytes)}`;
+    return this.db.documents.some((d) => d.filePath === path) ? SAMPLE_FILE_URL : null;
+  }
+  async listDocumentFiles() { return [...this.files.keys()]; }
+  /** Test helper: how many demo files are stored, and whether one exists. */
+  hasFile(path: string) { return this.files.has(path); }
+  fileCount() { return this.files.size; }
 
   async uploadReceipt(localUri: string) { await this.tick(); return localUri; }
   async removeReceipt() { /* nothing stored remotely */ }

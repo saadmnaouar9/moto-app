@@ -1,4 +1,4 @@
-import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, RoutePoint, ScheduleInput, Trip, TripInput } from '@/domain/types';
+import type { DocumentCategory, DocumentInput, Expense, ExpenseInput, FuelInput, MotoDocument, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, RoutePoint, ScheduleInput, Trip, TripInput } from '@/domain/types';
 import { RepoError } from '@/data/repository';
 
 type Row = Record<string, unknown>;
@@ -93,12 +93,41 @@ export const rowToExpense = (r: Row): Expense => ({
   id: str(r.id), motorcycleId: strOrNull(r.motorcycle_id), category: str(r.category) as Expense['category'], amount: num(r.amount),
   spentOn: str(r.spent_on), description: strOrNull(r.description), sourceTable: strOrNull(r.source_table) as Expense['sourceTable'], sourceId: strOrNull(r.source_id),
 });
+export function expenseToRow(p: Partial<ExpenseInput>): Row {
+  const m: [keyof ExpenseInput, string][] = [['motorcycleId', 'motorcycle_id'], ['category', 'category'], ['amount', 'amount'], ['spentOn', 'spent_on'], ['description', 'description']];
+  const out: Row = {};
+  for (const [k, col] of m) if (k in p) out[col] = p[k];
+  return out;
+}
+export const rowToDocumentCategory = (r: Row): DocumentCategory => ({
+  id: str(r.id), key: str(r.key), labelFr: str(r.label_fr), labelEn: str(r.label_en), labelAr: str(r.label_ar), hasExpiry: Boolean(r.has_expiry), isSystem: r.user_id === null || r.user_id === undefined,
+});
+export const rowToDocument = (r: Row): MotoDocument => ({
+  id: str(r.id), motorcycleId: strOrNull(r.motorcycle_id), categoryId: str(r.category_id), title: str(r.title), filePath: str(r.file_path),
+  mimeType: str(r.mime_type) as MotoDocument['mimeType'], sizeBytes: num(r.size_bytes), issuedOn: strOrNull(r.issued_on), expiresOn: strOrNull(r.expires_on),
+  reminderDaysBefore: num(r.reminder_days_before), notes: strOrNull(r.notes),
+});
+export function documentToRow(p: Partial<DocumentInput>): Row {
+  const m: [keyof DocumentInput, string][] = [
+    ['motorcycleId', 'motorcycle_id'], ['categoryId', 'category_id'], ['title', 'title'], ['filePath', 'file_path'], ['mimeType', 'mime_type'], ['sizeBytes', 'size_bytes'],
+    ['issuedOn', 'issued_on'], ['expiresOn', 'expires_on'], ['reminderDaysBefore', 'reminder_days_before'], ['notes', 'notes'],
+  ];
+  const out: Row = {};
+  for (const [k, col] of m) if (k in p) out[col] = p[k];
+  return out;
+}
 
 /** PostgREST / Postgres error -> our small, translatable vocabulary. */
 export function mapDbError(e: unknown): RepoError {
   if (e instanceof RepoError) return e;
   const err = (e ?? {}) as { code?: string; message?: string; details?: string; name?: string; status?: number };
   const text = `${err.message ?? ''} ${err.details ?? ''}`.toLowerCase();
+  if (text.includes('expense_automatic')) return new RepoError('expense_automatic');
+  if (text.includes('expense_future_date')) return new RepoError('expense_future_date');
+  if (text.includes('document_category_forbidden')) return new RepoError('document_category_forbidden');
+  if (text.includes('maximum allowed size') || text.includes('payload too large') || err.status === 413) return new RepoError('file_too_large');
+  if (text.includes('mime type') && text.includes('not supported')) return new RepoError('file_type');
+  if (err.code === '23505' && text.includes('documents_file_path_uq')) return new RepoError('invalid_data', 'file');
   if (err.code === '23505') return new RepoError(text.includes('fuel_records_moto_odometer_uq') ? 'fuel_duplicate_odometer' : 'duplicate_registration');
   if (text.includes('trip_odometer_overlap')) return new RepoError('trip_odometer_overlap');
   if (text.includes('trip_future_date')) return new RepoError('trip_future_date');

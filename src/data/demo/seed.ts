@@ -148,17 +148,20 @@ export function buildDemoData(today: Date = new Date()): DemoData {
     { id: 'cat-registration', key: 'registration', labelFr: 'Carte grise', labelEn: 'Vehicle registration', labelAr: 'بطاقة التسجيل', hasExpiry: false, isSystem: true },
     { id: 'cat-insurance', key: 'insurance', labelFr: 'Assurance', labelEn: 'Insurance', labelAr: 'التأمين', hasExpiry: true, isSystem: true },
     { id: 'cat-inspection', key: 'technical_inspection', labelFr: 'Contrôle technique', labelEn: 'Technical inspection', labelAr: 'الفحص التقني', hasExpiry: true, isSystem: true },
+    { id: 'cat-purchase', key: 'purchase', labelFr: 'Document d’achat', labelEn: 'Purchase document', labelAr: 'وثيقة الشراء', hasExpiry: false, isSystem: true },
+    { id: 'cat-invoice', key: 'maintenance_invoice', labelFr: 'Facture d’entretien', labelEn: 'Maintenance invoice', labelAr: 'فاتورة صيانة', hasExpiry: false, isSystem: true },
     { id: 'cat-license', key: 'driving_license', labelFr: 'Permis de conduire', labelEn: 'Driving licence', labelAr: 'رخصة السياقة', hasExpiry: true, isSystem: true },
     { id: 'cat-other', key: 'other', labelFr: 'Autre', labelEn: 'Other', labelAr: 'أخرى', hasExpiry: false, isSystem: true },
   ];
-  const d = (n: number, o: Omit<MotoDocument, 'id' | 'filePath' | 'mimeType' | 'sizeBytes' | 'reminderDaysBefore'> & Partial<MotoDocument>): MotoDocument => ({
-    id: id('doc', n), filePath: `${DEMO_USER_ID}/demo-${n}.pdf`, mimeType: 'application/pdf', sizeBytes: 180_000 + n * 21_000, reminderDaysBefore: 30, ...o,
+  const d = (n: number, o: Omit<MotoDocument, 'id' | 'filePath' | 'mimeType' | 'sizeBytes' | 'reminderDaysBefore' | 'notes'> & Partial<MotoDocument>): MotoDocument => ({
+    id: id('doc', n), filePath: `${DEMO_USER_ID}/demo-${n}.pdf`, mimeType: 'application/pdf', sizeBytes: 180_000 + n * 21_000, reminderDaysBefore: 30, notes: null, ...o,
   });
   const documents: MotoDocument[] = [
     d(1, { motorcycleId: m1.id, categoryId: 'cat-registration', title: 'Carte grise MT-07', issuedOn: addDays(now, -900), expiresOn: null }),
     d(2, { motorcycleId: m1.id, categoryId: 'cat-insurance', title: 'Attestation d’assurance MT-07', issuedOn: addDays(now, -150), expiresOn: addDays(now, 215) }),
     d(3, { motorcycleId: m1.id, categoryId: 'cat-inspection', title: 'Contrôle technique MT-07', issuedOn: addDays(now, -350), expiresOn: addDays(now, 18), reminderDaysBefore: 30, mimeType: 'image/jpeg' }),
     d(4, { motorcycleId: m2.id, categoryId: 'cat-insurance', title: 'Assurance PCX 125', issuedOn: addDays(now, -380), expiresOn: addDays(now, -15) }),
+    d(6, { motorcycleId: m1.id, categoryId: 'cat-purchase', title: 'Facture d’achat MT-07', issuedOn: addDays(now, -900), expiresOn: null, notes: 'Concessionnaire Casablanca' }),
     d(5, { motorcycleId: null, categoryId: 'cat-license', title: 'Permis de conduire (cat. A)', issuedOn: addDays(now, -2_400), expiresOn: addDays(now, 1_700), mimeType: 'image/png' }),
   ];
 

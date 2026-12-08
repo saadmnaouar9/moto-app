@@ -225,3 +225,31 @@ Screenshots: `docs/screenshots/phase5/` (dark + light).
 - The restored trace is simplified (≤ 600 points); distance is exact because it is stored separately.
 - If the app is killed, positions between the last save (≤ 10 s earlier, or the moment it left the foreground) and the kill are lost.
 - Resumed trip duration is wall-clock (start → end) and includes the closed period, which is shown as an interruption, not as tracked distance.
+
+## Phase 7 — Expenses & Documents
+
+### Delivered
+**Expenses**
+- Expenses tab: period totals (month / year / all) with month-to-date delta, count, average, biggest expense, automatic-vs-manual split, category breakdown (stacked bar), 6-month trend with average of completed months, recent list; scope toggle all motorcycles / selected motorcycle.
+- Manual expenses: add / details / edit / delete (with confirmation). Categories: fuel, maintenance, repairs, insurance, registration, equipment, **accessories** (new), other. Fuel and maintenance are *not* selectable manually: they exist only as mirrors of fuel / maintenance records.
+- Automatic expenses are clearly badged, read-only, explain why, and link to their source record (the app switches to that bike first). Editing or deleting the source updates the mirror (no duplicates); totals follow.
+- History: search (description, localized category, date, amount) + filters (categories, automatic/manual, motorcycle incl. "none", inclusive date range, min/max amount), live count and total. CSV export (web download; native share sheet), BOM, localized headers, formula-injection neutralised.
+**Documents vault**
+- Per-motorcycle or general documents; categories registration, insurance, technical inspection, purchase, maintenance invoice, driving licence, other (custom title). Fields: title, category, issue date, expiry date, notes, file, motorcycle.
+- Statuses Valid / Expiring soon / Expired / No expiry; the warning period is chosen per document (presets 7–90 d or any 0–365) with a persisted default in settings. No legal period is hardcoded.
+- Files: image (JPEG/PNG/WebP) or PDF, ≤ 10 MB, type decided by magic bytes (disguised/mismatched/empty/oversized files rejected before upload), image preview via short-lived signed URL, PDF opens in the browser (no in-app PDF renderer).
+- Upload safety: validate → upload → write row; row failure removes the new file; replace removes the old file only after the row points at the new one; delete removes row then file; an orphan sweep removes unreferenced files older than 15 min.
+**Dashboard**: recent expenses card, documents card (expired / expiring, real data), live "Dépense" quick action (no "Bientôt" left).
+**Database** (migration 0009): see supabase/README.md. Private `documents` bucket (already owner-scoped), unique file path, category ownership trigger, manual-expense rules and mirrored-expense guard.
+**i18n**: fr / en / ar blocks for expenses, documents and dashboard; a test checks every literal key and runtime key family exists in all three languages.
+
+### Verification
+Final: tsc clean; expo lint clean; DB tests 62/62; Jest 24 suites / 644 tests; browser suites nav 68, g 68, m 104, f5 78, f6 144, f7 139 (0 FAIL); Android export OK.
+
+### Not verified / known limits
+- Nothing was run against a real Supabase project or real Storage; Supabase repository, storage policies (PGlite stub only) and signed URLs are untested live. Demo storage is an in-memory map, separate from production.
+- File picking was emulated in Chrome (file chooser); native document picker, camera and device share sheet were not run on a device.
+- PDFs are opened externally, not rendered in-app. No custom document categories can be created (data model supports them).
+- Expiry is computed in the app; no push/local notifications are scheduled for documents yet.
+- RTL layout mirroring is not applied on web (pre-existing).
+- The orphan sweep and Supabase file listing (`storage.list`, limit 1000) are untested live.

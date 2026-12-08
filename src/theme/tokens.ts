@@ -57,7 +57,7 @@ export const palettes: Record<ThemeMode, Palette> = {
     infoSoft: 'rgba(106,166,255,0.14)',
     overlay: 'rgba(0,0,0,0.6)',
     shadow: '#000000',
-    chart: ['#FF6B35', '#6AA6FF', '#3DD68C', '#F5B73B', '#B48CFF', '#5FD3D3', '#8A8A93'],
+    chart: ['#FF6B35', '#6AA6FF', '#3DD68C', '#F5B73B', '#B48CFF', '#5FD3D3', '#8A8A93', '#FF8FB1'],
   },
   light: {
     bg: '#F5F5F6',
@@ -84,7 +84,7 @@ export const palettes: Record<ThemeMode, Palette> = {
     infoSoft: 'rgba(31,102,209,0.10)',
     overlay: 'rgba(10,10,12,0.45)',
     shadow: '#1A1A22',
-    chart: ['#E4571F', '#1F66D1', '#13854F', '#A86A00', '#7A4CD6', '#0E8A8A', '#6B6B75'],
+    chart: ['#E4571F', '#1F66D1', '#13854F', '#A86A00', '#7A4CD6', '#0E8A8A', '#6B6B75', '#C2417A'],
   },
 };
 

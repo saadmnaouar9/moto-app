@@ -1,10 +1,12 @@
-import { RepoError, type Repository } from '@/data/repository';
+import { RepoError, checkDocumentBytes, type DocumentFileInput, type Repository } from '@/data/repository';
 import { supabase } from '@/lib/supabase';
-import type { FuelInput, MaintenanceInput, MotorcycleInput, ScheduleInput, TripInput } from '@/domain/types';
-import { mapDbError, fuelToRow, maintenanceToRow, motorcycleToRow, scheduleToRow, tripToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
+import { mimeToExt } from '@/domain/documents';
+import type { DocumentInput, ExpenseInput, FuelInput, MaintenanceInput, MotorcycleInput, ScheduleInput, TripInput } from '@/domain/types';
+import { mapDbError, documentToRow, expenseToRow, rowToDocument, rowToDocumentCategory, fuelToRow, maintenanceToRow, motorcycleToRow, scheduleToRow, tripToRow, rowToExpense, rowToFuel, rowToMaintenance, rowToMotorcycle, rowToSchedule, rowToTrip } from './mappers';
 
 const PHOTO_BUCKET = 'motorcycle-photos';
 const RECEIPT_BUCKET = 'receipts';
+const DOCUMENT_BUCKET = 'documents';
 const SIGNED_URL_TTL = 60 * 60;
 const LIMIT = 1000;
 
@@ -144,6 +146,65 @@ export class SupabaseRepository implements Repository {
   async listExpenses() {
     const rows = await this.run(() => this.db.from('expenses').select('*').order('spent_on', { ascending: false }).limit(LIMIT));
     return (rows ?? []).map(rowToExpense);
+  }
+
+  async createExpense(input: ExpenseInput) {
+    const row = await this.run(() => this.db.from('expenses').insert({ ...expenseToRow(input), user_id: this.userId }).select().single());
+    return rowToExpense(this.one(row));
+  }
+  async updateExpense(id: string, patch: Partial<ExpenseInput>) {
+    const row = await this.run(() => this.db.from('expenses').update(expenseToRow(patch)).eq('id', id).select().single());
+    return rowToExpense(this.one(row));
+  }
+  async deleteExpense(id: string) {
+    const rows = await this.run(() => this.db.from('expenses').delete().eq('id', id).select('id'));
+    if (!rows || (rows as unknown[]).length === 0) throw new RepoError('not_found');
+  }
+
+  async listDocumentCategories() {
+    const rows = await this.run(() => this.db.from('document_categories').select('*').order('sort_order', { ascending: true }));
+    return (rows ?? []).map(rowToDocumentCategory);
+  }
+  async listDocuments() {
+    const rows = await this.run(() => this.db.from('documents').select('*').order('created_at', { ascending: false }).limit(LIMIT));
+    return (rows ?? []).map(rowToDocument);
+  }
+  async createDocument(input: DocumentInput) {
+    const row = await this.run(() => this.db.from('documents').insert({ ...documentToRow(input), user_id: this.userId }).select().single());
+    return rowToDocument(this.one(row));
+  }
+  async updateDocument(id: string, patch: Partial<DocumentInput>) {
+    const row = await this.run(() => this.db.from('documents').update(documentToRow(patch)).eq('id', id).select().single());
+    return rowToDocument(this.one(row));
+  }
+  async deleteDocument(id: string) {
+    const rows = await this.run(() => this.db.from('documents').delete().eq('id', id).select('id'));
+    if (!rows || (rows as unknown[]).length === 0) throw new RepoError('not_found');
+  }
+  async uploadDocumentFile(file: DocumentFileInput) {
+    const mime = checkDocumentBytes(file); // size + real content type, before anything leaves the device
+    const path = `${this.userId}/doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${mimeToExt(mime)}`; // first folder = user id (storage RLS + CHECK)
+    try {
+      const { error } = await this.db.storage.from(DOCUMENT_BUCKET).upload(path, file.bytes, { contentType: mime, upsert: false });
+      if (error) throw error;
+      return path;
+    } catch (e) {
+      const m = mapDbError(e);
+      throw m.code === 'unknown' ? new RepoError('upload_failed') : m;
+    }
+  }
+  async removeDocumentFile(path: string) {
+    if (!path.startsWith(`${this.userId}/`)) return; // never touch anything outside our own folder
+    await this.db.storage.from(DOCUMENT_BUCKET).remove([path]);
+  }
+  async resolveDocumentUrl(path: string) {
+    const { data, error } = await this.db.storage.from(DOCUMENT_BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
+    return error ? null : data.signedUrl;
+  }
+  async listDocumentFiles() {
+    const { data, error } = await this.db.storage.from(DOCUMENT_BUCKET).list(this.userId, { limit: 1000 });
+    if (error) throw mapDbError(error);
+    return (data ?? []).map((o) => `${this.userId}/${o.name}`);
   }
 
   async uploadPhoto(motorcycleId: string, localUri: string) {

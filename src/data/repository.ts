@@ -1,6 +1,8 @@
-import type { Expense, FuelInput, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip, TripInput } from '@/domain/types';
+import { findExpenseIssue } from '@/domain/expenses';
+import { findDocumentIssue, validateDocumentFile, type FileProblem } from '@/domain/documents';
+import type { DocumentCategory, DocumentInput, Expense, ExpenseInput, FuelInput, MotoDocument, FuelRecord, MaintenanceInput, MaintenanceRecord, MaintenanceSchedule, Motorcycle, MotorcycleInput, ScheduleInput, Trip, TripInput } from '@/domain/types';
 
-export type RepoErrorCode = 'duplicate_registration' | 'fuel_duplicate_odometer' | 'fuel_future_date' | 'fuel_odometer_order' | 'trip_future_date' | 'trip_odometer_overlap' | 'trip_end_before_start' | 'trip_odometer_order' | 'invalid_data' | 'not_found' | 'network' | 'unauthorized' | 'unknown';
+export type RepoErrorCode = 'duplicate_registration' | 'fuel_duplicate_odometer' | 'fuel_future_date' | 'fuel_odometer_order' | 'trip_future_date' | 'trip_odometer_overlap' | 'trip_end_before_start' | 'trip_odometer_order' | 'expense_automatic' | 'expense_future_date' | 'expense_category_reserved' | 'document_category_forbidden' | 'file_empty' | 'file_type' | 'file_too_large' | 'file_mismatch' | 'upload_failed' | 'invalid_data' | 'not_found' | 'network' | 'unauthorized' | 'unknown';
 
 export class RepoError extends Error {
   constructor(public code: RepoErrorCode, message?: string) {
@@ -8,6 +10,10 @@ export class RepoError extends Error {
     this.name = 'RepoError';
   }
 }
+
+export interface DocumentFileInput { bytes: Uint8Array; mimeType: string | null }
+
+export const fileProblemCode = (p: FileProblem): RepoErrorCode => ({ empty: 'file_empty', type: 'file_type', size: 'file_too_large', mismatch: 'file_mismatch' } as const)[p];
 
 /**
  * Everything the UI needs from a backend. Two implementations exist: Supabase (real, RLS-protected) and an
@@ -56,6 +62,31 @@ export interface Repository {
   resolveReceiptUrl(path: string): Promise<string | null>;
   /** All of the user's expenses (the dashboard filters by motorcycle). */
   listExpenses(): Promise<Expense[]>;
+  /**
+   * MANUAL expenses only (migration 0009). Fuel / maintenance expenses are mirrors of their records: creating, editing or
+   * deleting one directly fails with `expense_automatic` (change the source record instead). Manual rules: not fuel /
+   * maintenance, amount > 0, date not in the future.
+   */
+  createExpense(input: ExpenseInput): Promise<Expense>;
+  updateExpense(id: string, patch: Partial<ExpenseInput>): Promise<Expense>;
+  deleteExpense(id: string): Promise<void>;
+
+  listDocumentCategories(): Promise<DocumentCategory[]>;
+  listDocuments(): Promise<MotoDocument[]>;
+  createDocument(input: DocumentInput): Promise<MotoDocument>;
+  updateDocument(id: string, patch: Partial<DocumentInput>): Promise<MotoDocument>;
+  /** Removes the row only; the stored file is removed separately (`removeDocumentFile`) so a failure never loses the record. */
+  deleteDocument(id: string): Promise<void>;
+  /**
+   * Validates (size, real content type via magic bytes, reported type) and stores a file in the PRIVATE 'documents' bucket under
+   * the user's own folder. Returns the object path to persist in `filePath`.
+   */
+  uploadDocumentFile(file: DocumentFileInput): Promise<string>;
+  removeDocumentFile(path: string): Promise<void>;
+  /** Short-lived signed URL (demo: data URL), or null when the file is unavailable. */
+  resolveDocumentUrl(path: string): Promise<string | null>;
+  /** Object paths currently stored for the user (used to sweep files that no row references). */
+  listDocumentFiles(): Promise<string[]>;
 
   /** Stores a processed local image; returns the path to persist in `photoPath`. */
   uploadPhoto(motorcycleId: string, localUri: string): Promise<string>;
@@ -140,4 +171,24 @@ export function validateTripInput(i: Partial<TripInput>): void {
   if (i.notes != null && i.notes.length > 2000) bad('notes');
   if (i.route != null && (!Array.isArray(i.route) || i.route.length > 2000)) bad('route');
   if (i.route != null && i.trackedWithGps === false) bad('routeNeedsGps');
+}
+
+/** Same rules as migration 0009 for manual expenses. `todayIso` is the device date (the DB tolerates a one-day skew). */
+export function validateExpenseInput(i: Pick<ExpenseInput, 'category' | 'amount' | 'spentOn' | 'description'>, todayIso: string): void {
+  const issue = findExpenseIssue(i, todayIso);
+  if (!issue) return;
+  throw new RepoError(issue === 'categoryReserved' ? 'expense_category_reserved' : issue === 'dateFuture' ? 'expense_future_date' : 'invalid_data', issue);
+}
+
+/** Same rules as the documents CHECK constraints (migration 0001 + 0009). */
+export function validateDocumentInput(i: Pick<DocumentInput, 'title' | 'issuedOn' | 'expiresOn' | 'reminderDaysBefore' | 'notes' | 'mimeType' | 'sizeBytes'>): void {
+  const issue = findDocumentIssue(i);
+  if (issue) throw new RepoError('invalid_data', issue);
+}
+
+/** Validates the bytes about to be stored; returns the detected content type. */
+export function checkDocumentBytes(file: DocumentFileInput): NonNullable<MotoDocument['mimeType']> {
+  const r = validateDocumentFile({ reportedMime: file.mimeType, sizeBytes: file.bytes.length, head: file.bytes.subarray(0, 16) });
+  if (!r.ok) throw new RepoError(fileProblemCode(r.problem), r.problem);
+  return r.mime;
 }
