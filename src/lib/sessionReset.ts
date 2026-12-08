@@ -1,4 +1,5 @@
 import { resetDemoRepository } from '@/data';
+import { useTracker } from '@/features/trips/tracker';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { queryClient } from './queryClient';
@@ -17,6 +18,7 @@ export function installSessionReset(): () => void {
     current = next;
     queryClient.clear();
     resetDemoRepository();
+    useTracker.getState().forget(); // stops the watcher; the local copy stays for the same user to recover (another user's is deleted on restore)
     useSettings.getState().setSelectedMotorcycleId(null);
   });
 }

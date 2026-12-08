@@ -15,9 +15,10 @@ import type { Trip, TripInput } from '@/domain/types';
 import { tripStats } from '@/domain/trips';
 import type { GpsFix } from '@/domain/trips';
 import { Dashboard } from '@/features/dashboard/Dashboard';
+import { resetSessionStorage, setSessionStorage } from '@/features/trips/sessionStore';
 import { resetLocationApi, setLocationApi, type LocationApi, type PermissionResult } from '@/features/trips/locationApi';
 import { TrackScreen } from '@/features/trips/TrackScreen';
-import { useTracker } from '@/features/trips/tracker';
+import { flushPersistence, useTracker } from '@/features/trips/tracker';
 import { TripsHome } from '@/features/trips/TripsHome';
 import { formatKm } from '@/lib/format';
 import { useAuth } from '@/store/auth';
@@ -44,8 +45,12 @@ function mount(ui: React.ReactElement) {
     </QueryClientProvider>,
   );
 }
+function memStore() { const m = { v: null as string | null, read: async () => m.v, write: async (x: string) => { m.v = x; }, remove: async () => { m.v = null; } }; return m; }
+let store = memStore();
 function signInDemo(theme: 'dark' | 'light' = 'dark', lang: 'fr' | 'en' | 'ar' = 'fr') {
   resetDemoRepository();
+  store = memStore();
+  setSessionStorage(store);
   useTracker.getState().discard();
   resetLocationApi();
   useAuth.setState({ status: 'signedIn', mode: 'demo', user: { id: 'demo-user', email: 'demo@motocare.app', displayName: 'Amine Benali' } } as never);
@@ -68,7 +73,7 @@ const input = (o: Partial<TripInput> = {}): TripInput => ({
 });
 const fill = async (label: string, value: string) => fireEvent.changeText(screen.getByLabelText(label), value);
 
-afterAll(() => { void i18n.changeLanguage('fr'); useSettings.setState({ language: 'fr' }); });
+afterAll(() => { resetSessionStorage(); void i18n.changeLanguage('fr'); useSettings.setState({ language: 'fr' }); });
 
 describe.each(['dark', 'light'] as const)('Trips tab (%s theme)', (theme) => {
   beforeEach(() => signInDemo(theme));
@@ -378,7 +383,7 @@ describe.each(['dark', 'light'] as const)('GPS tracking screen (%s theme)', (the
     await fireEvent.press(screen.getByLabelText('Supprimer le tracé'));
     expect(await screen.findByText('Supprimer ce tracé ?')).toBeTruthy();
     expect(useTracker.getState().phase).toBe('review');
-    await fireEvent.press(screen.getAllByLabelText('Supprimer le tracé').at(-1)!);
+    await fireEvent.press(screen.getByLabelText('Supprimer'));
     await waitFor(() => expect(useTracker.getState().phase).toBe('idle'));
     expect(mockReplace).toHaveBeenCalledWith('/trips');
   });
@@ -424,6 +429,8 @@ describe('Saving a tracked trip', () => {
     expect(saved.route!.length).toBeGreaterThan(1);
     expect(saved.gpsDistanceKm).toBeCloseTo(km, 2);
     expect(saved.distanceKm).toBe(saved.endOdometer - saved.startOdometer);
+    await flushPersistence();
+    expect(store.v).toBeNull(); // the local copy is deleted once the trip is saved
   });
 
   it('leaving the form without saving keeps the reviewed session (banner on the Trips tab) and nothing is stored', async () => {
@@ -431,6 +438,83 @@ describe('Saving a tracked trip', () => {
     await mount(<TripsHome />);
     expect(await screen.findByTestId('trips-unsaved-banner')).toBeTruthy();
     expect(await trips()).toHaveLength(4);
+  });
+});
+
+describe.each(['dark', 'light'] as const)('Recovered GPS session after an app restart (%s theme)', (theme) => {
+  beforeEach(() => signInDemo(theme));
+
+  async function killedWhileTracking() {
+    const f = fakeApi();
+    setLocationApi(f.api);
+    await useTracker.getState().start(MOTO, { consent: true });
+    for (let i = 0; i < 6; i++) f.raw(fix(i));
+    await flushPersistence();
+    useTracker.getState().forget(); // the app was killed: memory gone, the secure copy stays
+    return f;
+  }
+
+  it('shows a clear "interrupted" prompt, is NOT tracking, and does not touch the GPS or ask for permission', async () => {
+    const f = await killedWhileTracking();
+    const calls = { ...f.calls };
+    await mount(<TripsHome />);
+    await act(async () => { await useTracker.getState().restore(); });
+    expect(await screen.findByTestId('recovered-banner')).toBeTruthy();
+    expect(screen.queryByTestId('tracking-banner')).toBeNull();
+    expect(screen.getByText('Suivi GPS interrompu retrouvé')).toBeTruthy();
+    expect(f.calls).toEqual(calls);
+  });
+
+  it('the track screen asks: resume (explicit, consented), finish, or delete; it states tracking did not continue', async () => {
+    await killedWhileTracking();
+    const f = fakeApi();
+    setLocationApi(f.api);
+    await act(async () => { await useTracker.getState().restore(); });
+    await mount(<TrackScreen />);
+    expect(await screen.findByText('Trajet GPS interrompu')).toBeTruthy();
+    expect(screen.getByText('Le suivi n’a pas continué pendant ce temps', { exact: false })).toBeTruthy();
+    expect(screen.getByTestId('track-recovered-last')).toBeTruthy();
+    expect(screen.queryByTestId('tracking-indicator')).toBeNull();
+    expect(text(screen.getByTestId('track-points'))).toBe('6');
+    expect(f.calls.permission).toBe(0);
+    await fireEvent.press(screen.getByLabelText('Reprendre le suivi'));
+    expect(await screen.findByTestId('tracking-indicator')).toBeTruthy();
+    expect(f.calls.permission).toBe(1);
+    expect(useTracker.getState().phase).toBe('tracking');
+  });
+
+  it('resume denied: the recovered trip is kept and the reason is shown', async () => {
+    await killedWhileTracking();
+    await act(async () => { await useTracker.getState().restore(); });
+    setLocationApi(fakeApi('denied').api);
+    await mount(<TrackScreen />);
+    await fireEvent.press(await screen.findByLabelText('Reprendre le suivi'));
+    expect(await screen.findByTestId('track-resume-failed')).toBeTruthy();
+    expect(useTracker.getState().phase).toBe('recovered');
+  });
+
+  it('finish goes to review with the "recovered" note; saving clears the local copy', async () => {
+    await killedWhileTracking();
+    await act(async () => { await useTracker.getState().restore(); });
+    await mount(<TrackScreen />);
+    await fireEvent.press(await screen.findByLabelText('Terminer avec ce qui est enregistré'));
+    expect(await screen.findByText('Trajet terminé')).toBeTruthy();
+    expect(screen.getByTestId('track-restored-note')).toBeTruthy();
+    expect(store.v).not.toBeNull();
+  });
+
+  it('delete asks for confirmation (short, non-wrapping label), then clears memory and the local copy', async () => {
+    await killedWhileTracking();
+    await act(async () => { await useTracker.getState().restore(); });
+    await mount(<TrackScreen />);
+    await fireEvent.press(await screen.findByLabelText('Supprimer le tracé'));
+    expect(await screen.findByText('Supprimer ce tracé ?')).toBeTruthy();
+    expect(useTracker.getState().phase).toBe('recovered');
+    await fireEvent.press(screen.getByLabelText('Supprimer'));
+    await waitFor(() => expect(useTracker.getState().phase).toBe('idle'));
+    await flushPersistence();
+    expect(store.v).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith('/trips');
   });
 });
 

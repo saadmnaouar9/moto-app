@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 import { GPS, type GpsFix } from '@/domain/trips';
 import { resetLocationApi, setLocationApi, type LocationApi, type PermissionResult } from '@/features/trips/locationApi';
+import { setSessionStorage } from '@/features/trips/sessionStore';
 import { useTracker } from '@/features/trips/tracker';
 
 /** A controllable fake of the device location API (no real GPS is involved in any of these tests). */
@@ -18,6 +19,7 @@ const T0 = Date.now();
 const fix = (i: number, o: Partial<GpsFix> = {}): GpsFix => ({ lat: 33.5 + i * 0.001, lng: -7.6, accuracy: 8, t: T0 + i * 5000, ...o });
 const st = () => useTracker.getState();
 
+beforeEach(() => { let v: string | null = null; setSessionStorage({ read: async () => v, write: async (x) => { v = x; }, remove: async () => { v = null; } }); });
 afterEach(() => { useTracker.getState().discard(); resetLocationApi(); });
 
 describe('consent and permission', () => {

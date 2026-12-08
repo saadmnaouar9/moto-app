@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/components/ui/Toast';
 import { initI18nFromSettings } from '@/i18n';
+import { useTracker } from '@/features/trips/tracker';
 import { queryClient } from '@/lib/queryClient';
 import { installSessionReset } from '@/lib/sessionReset';
 import { useAuth } from '@/store/auth';
@@ -49,6 +50,7 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const [hydrated, setHydrated] = useState(useSettings.persist.hasHydrated());
   const authStatus = useAuth((s) => s.status);
+  const userId = useAuth((s) => s.user?.id);
 
   useEffect(() => useSettings.persist.onFinishHydration(() => setHydrated(true)), []);
   useEffect(() => {
@@ -56,6 +58,8 @@ export default function RootLayout() {
   }, [hydrated]);
   useEffect(() => useAuth.getState().init(), []);
   useEffect(() => installSessionReset(), []);
+  // An unfinished GPS trip is only READ back here (state 'recovered'); GPS never starts without the user's explicit action.
+  useEffect(() => { if (authStatus === 'signedIn' && userId) void useTracker.getState().restore(); }, [authStatus, userId]);
   const ready = fontsLoaded && hydrated && authStatus !== 'loading';
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();

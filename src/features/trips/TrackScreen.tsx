@@ -13,6 +13,8 @@ import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
+import { toISODate } from '@/domain/dates';
+import { useFormat } from '@/lib/format';
 import { signalQuality, type SignalQuality } from '@/domain/trips';
 import { useSettings } from '@/store/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -45,12 +47,15 @@ export function TrackScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const km1 = useKm1();
+  const f = useFormat();
   const { moto, motorcycles, isLoading, isError, refetch } = useTripData();
   const phase = useTracker((s) => s.phase);
   const session = useTracker((s) => s.session);
   const trackedBikeId = useTracker((s) => s.motorcycleId);
   const stoppedAt = useTracker((s) => s.stoppedAt);
   const backgrounded = useTracker((s) => s.backgrounded);
+  const restored = useTracker((s) => s.restored);
+  const resumeFailure = useTracker((s) => s.resumeFailure);
   const providerError = useTracker((s) => s.providerError);
   const setSelected = useSettings((s) => s.setSelectedMotorcycleId);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -59,7 +64,7 @@ export function TrackScreen() {
   const title = t('trips.track.title');
   const bike = motorcycles.find((m) => m.id === (trackedBikeId ?? moto?.id));
   const bikeName = bike ? `${bike.brand} ${bike.model}` : '';
-  const live = phase === 'tracking' || phase === 'review';
+  const live = phase === 'tracking' || phase === 'review' || phase === 'recovered';
 
   if (!live && (isLoading)) return <Screen title={title} headerLeft={back}><Skeleton height={200} rounded={14} /></Screen>;
   if (!live && isError) return <Screen title={title} headerLeft={back}><Card><ErrorState title={t('trips.loadErrorTitle')} body={t('states.errorBody')} retryLabel={t('common.retry')} onRetry={refetch} /></Card></Screen>;
@@ -69,6 +74,36 @@ export function TrackScreen() {
 
   const manual = () => router.replace('/trip/new');
   const start = () => { if (moto) void useTracker.getState().start(moto.id, { consent: true }); };
+
+  /* ---------------------------------------------------------------- recovered after the app was closed */
+  if (phase === 'recovered' && session) {
+    const last = session.lastFixAt ?? session.startedAt;
+    const when = `${f.date(toISODate(new Date(last)))} ${String(new Date(last).getHours()).padStart(2, '0')}:${String(new Date(last).getMinutes()).padStart(2, '0')}`;
+    return (
+      <Screen title={t('trips.track.recovered.title')} subtitle={t('trips.track.for', { name: bikeName })} headerLeft={back}>
+        <View style={{ gap: spacing.lg }}>
+          <Card style={{ gap: spacing.sm, borderColor: colors.warning }} testID="track-recovered">
+            <Warn text={t('trips.track.recovered.body')} />
+            <Text variant="caption" tone="secondary" testID="track-recovered-last">{t('trips.track.recovered.lastSeen', { when })}</Text>
+          </Card>
+          <RouteMap route={session.points} height={220} testID="track-map" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            <Stat label={t('trips.track.distance')} value={km1(session.distanceKm)} testID="track-distance" />
+            <Stat label={t('trips.track.points')} value={String(session.accepted)} testID="track-points" />
+          </View>
+          {resumeFailure ? <Card style={{ borderColor: colors.warning }} testID="track-resume-failed"><Warn text={t(`trips.track.recovered.failed.${resumeFailure}`)} /></Card> : null}
+          <Text variant="caption" tone="tertiary">{t('trips.track.recovered.resumeHint')}</Text>
+          <View style={{ gap: spacing.md }}>
+            <Button label={t('trips.track.recovered.resume')} icon={Navigation} size="lg" fullWidth onPress={() => void useTracker.getState().resume({ consent: true })} />
+            <Button label={t('trips.track.recovered.finish')} variant="secondary" fullWidth disabled={session.accepted < 2} onPress={() => useTracker.getState().finishRecovered()} />
+            <Button label={t('trips.track.discard')} icon={Trash2} variant="ghost" fullWidth onPress={() => setConfirmDiscard(true)} />
+          </View>
+        </View>
+        <ConfirmDialog visible={confirmDiscard} destructive title={t('trips.track.review.discardTitle')} message={t('trips.track.review.discardBody')} confirmLabel={t('common.delete')} cancelLabel={t('common.cancel')}
+          onCancel={() => setConfirmDiscard(false)} onConfirm={() => { setConfirmDiscard(false); useTracker.getState().discard(); router.replace('/trips'); }} />
+      </Screen>
+    );
+  }
 
   /* ---------------------------------------------------------------- tracking / review */
   if (live && session) {
@@ -118,6 +153,7 @@ export function TrackScreen() {
 
           {reviewing ? (
             <View style={{ gap: spacing.md }}>
+              {restored ? <Card testID="track-restored-note"><Warn text={t('trips.track.review.restoredNote')} /></Card> : null}
               {tooShort ? <Card style={{ borderColor: colors.warning }}><Warn text={t('trips.track.review.tooShort')} /></Card> : null}
               <Button label={t('trips.track.review.save')} size="lg" fullWidth disabled={tooShort} onPress={doSave} />
               <Button label={t('trips.track.discard')} icon={Trash2} variant="danger" fullWidth onPress={() => setConfirmDiscard(true)} />
@@ -129,7 +165,7 @@ export function TrackScreen() {
             </View>
           )}
         </View>
-        <ConfirmDialog visible={confirmDiscard} destructive title={t('trips.track.review.discardTitle')} message={t('trips.track.review.discardBody')} confirmLabel={t('trips.track.discard')} cancelLabel={t('common.cancel')}
+        <ConfirmDialog visible={confirmDiscard} destructive title={t('trips.track.review.discardTitle')} message={t('trips.track.review.discardBody')} confirmLabel={t('common.delete')} cancelLabel={t('common.cancel')}
           onCancel={() => setConfirmDiscard(false)} onConfirm={() => { setConfirmDiscard(false); useTracker.getState().discard(); router.replace('/trips'); }} />
       </Screen>
     );

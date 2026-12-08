@@ -208,3 +208,20 @@ Screenshots: `docs/screenshots/phase5/` (dark + light).
 - No map tiles (no map library in the stack): the route is an SVG trace without base map.
 - Interruption (>90 s gap) is covered by unit tests only, not by the browser suite.
 - RTL mirroring is not applied on web (pre-existing); Arabic strings render but layout mirroring needs a native build.
+
+### Phase 6 follow-up — session persistence, regression run, visual fixes
+
+**GPS session persistence (still foreground-only)**
+- An unfinished session (active or reviewed-but-unsaved) is saved locally: accepted points (simplified to ≤ 600 so the record stays small), distance, counters, timestamps, current segment, phase, tied to the signed-in user. Writes are throttled (≤ 1 per 10 s, immediately on phase change and when the app leaves the foreground).
+- Storage: native = OS secure store (Keychain / Keystore-backed, via the existing chunking `secureStorage`); web (dev/demo only) = `sessionStorage`, never `localStorage`.
+- After a restart the session is restored as **recovered**: not tracking, GPS is not started, no permission is requested. A warning banner and a dedicated screen state that tracking did not continue while the app was closed, and offer **resume** (explicit consented action: permission prompt, then a new segment starts, so the closed period is never bridged or counted), **finish with what was recorded** (ends at the last recorded position) or **delete** (with confirmation). A reviewed trip comes back as review with a "recovered" note.
+- Cleared after a successful save and after an explicit discard. Corrupted, inconsistent, other-user or older-than-14-days data is ignored and deleted. Duplicate/concurrent restores share one read and never create two sessions. A failing write/delete never breaks tracking or the UI. Signing out stops the watcher but keeps the local copy for the same user.
+- `applyFix` only gained `breakNext` (forces a new segment on the first accepted point after a resume); distance/filter logic is unchanged.
+
+**Visual fixes**: the discard dialog confirm button now reads "Supprimer" (no wrapping); real zero-trip Trips empty state captured in both themes; review and discard dialogs re-checked in both themes.
+
+**Known limitations (added)**
+- Persistence has only been exercised with an in-memory fake and the web `sessionStorage` path in a browser; the native secure-store path was not run on a device.
+- The restored trace is simplified (≤ 600 points); distance is exact because it is stored separately.
+- If the app is killed, positions between the last save (≤ 10 s earlier, or the moment it left the foreground) and the kill are lost.
+- Resumed trip duration is wall-clock (start → end) and includes the closed period, which is shown as an interruption, not as tracked distance.

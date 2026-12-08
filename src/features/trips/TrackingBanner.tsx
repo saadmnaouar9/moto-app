@@ -44,8 +44,30 @@ function Banner() {
   );
 }
 
-/** Visible on every screen while GPS is recording (the global "tracking is on" indicator). Renders nothing otherwise. */
+/** A session recovered after the app was closed: clearly NOT tracking, waiting for the user's decision. */
+function RecoveredBanner() {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const pathname = usePathname();
+  if (pathname.startsWith('/trip/track')) return null;
+  return (
+    <PressableScale
+      testID="recovered-banner" accessibilityRole="button" accessibilityLabel={`${t('trips.track.recovered.banner')}. ${t('trips.track.recovered.bannerOpen')}`} haptic="tap" scaleTo={0.99}
+      onPress={() => router.push('/trip/track')}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.warningSoft, borderColor: colors.warning, borderWidth: 1, borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, marginBottom: spacing.lg }}
+    >
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.warning }} />
+      <Text variant="bodyStrong" style={{ flex: 1 }}>{t('trips.track.recovered.banner')}</Text>
+      <Text variant="caption" tone="accent" style={{ fontFamily: 'Inter_600SemiBold' }}>{t('trips.track.recovered.bannerOpen')}</Text>
+    </PressableScale>
+  );
+}
+
+/** Visible on every screen while GPS is recording (the global "tracking is on" indicator), or while a recovered session awaits a decision. */
 export function TrackingBanner() {
-  const tracking = useTracker((s) => s.phase === 'tracking');
-  return tracking ? <Banner /> : null;
+  const phase = useTracker((s) => s.phase);
+  if (phase === 'tracking') return <Banner />;
+  if (phase === 'recovered') return <RecoveredBanner />;
+  return null;
 }

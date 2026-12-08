@@ -325,7 +325,16 @@ export const en: Deep<typeof fr> = {
       error: { title: 'Location unavailable', body: 'Could not start tracking. Make sure GPS is on, then try again.', retry: 'Try again' },
       review: {
         title: 'Trip finished', save: 'Save trip', discardTitle: 'Delete this trace?', discardBody: 'The GPS trace will be permanently deleted.',
+        restoredNote: 'Trip recovered after the app was closed: no position was recorded while it was closed.',
         tooShort: 'Trip too short to save (fewer than 2 valid positions).', avgSpeed: 'Average speed',
+      },
+      recovered: {
+        banner: 'Interrupted GPS trip found', bannerOpen: 'Decide', title: 'Interrupted GPS trip',
+        body: 'The app was closed before this trip ended. Tracking did not continue in the meantime: no position was recorded after the last one below.',
+        lastSeen: 'Last position: {{when}}', resume: 'Resume tracking',
+        resumeHint: 'By resuming you allow foreground GPS tracking again. The time the app was closed is not counted: a new segment starts when you resume.',
+        finish: 'Finish with what was recorded',
+        failed: { denied: 'Permission denied: tracking did not resume. The recovered trip is kept.', blocked: 'Permission blocked: enable location in your device settings. The recovered trip is kept.', error: 'Location unavailable: tracking did not resume. The recovered trip is kept.' },
       },
       mapNote: 'GPS trace (no base map)', mapStart: 'Start', mapEnd: 'End', mapCurrent: 'Current position', mapGap: 'Interruption',
       banner: 'GPS tracking active', bannerOpen: 'Open', bannerReview: 'Tracked trip not saved', bannerResume: 'Resume',

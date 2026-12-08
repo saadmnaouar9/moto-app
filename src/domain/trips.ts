@@ -55,6 +55,8 @@ export interface TrackerSession {
   lastAcceptedAt: number | null;
   /** Epoch ms of the latest reading of any kind. */
   lastFixAt: number | null;
+  /** Set when tracking resumes after the app was closed: the next accepted point starts a new segment (the closed period is never bridged). */
+  breakNext?: boolean;
 }
 
 export const newSession = (startedAt: number): TrackerSession => ({
@@ -80,8 +82,8 @@ export function applyFix(s: TrackerSession, fix: GpsFix): { session: TrackerSess
 
   const dt = fix.t - prev.t;
   if (dt <= 0) return { session: base, outcome: 'invalid' }; // out-of-order / duplicate timestamp
-  if (dt > GPS.gapMs) {
-    return { session: { ...base, points: [...s.points, point(prev.seg + 1)], accepted: s.accepted + 1, interruptions: s.interruptions + 1, lastAcceptedAt: fix.t }, outcome: 'afterGap' };
+  if (dt > GPS.gapMs || s.breakNext) {
+    return { session: { ...base, breakNext: false, points: [...s.points, point(prev.seg + 1)], accepted: s.accepted + 1, interruptions: s.interruptions + 1, lastAcceptedAt: fix.t }, outcome: 'afterGap' };
   }
   const stepKm = haversineKm(prev, fix);
   if (stepKm * 1000 < Math.max(GPS.minStepM, fix.accuracy / 2)) return { session: base, outcome: 'jitter' };

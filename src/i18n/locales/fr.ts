@@ -323,7 +323,16 @@ export const fr = {
       error: { title: 'Localisation indisponible', body: 'Impossible de démarrer le suivi. Vérifiez que le GPS est activé, puis réessayez.', retry: 'Réessayer' },
       review: {
         title: 'Trajet terminé', save: 'Enregistrer le trajet', discardTitle: 'Supprimer ce tracé ?', discardBody: 'Le tracé GPS sera définitivement supprimé.',
+        restoredNote: 'Trajet récupéré après la fermeture de l’application : aucune position n’a été enregistrée pendant la fermeture.',
         tooShort: 'Trajet trop court pour être enregistré (moins de 2 positions valides).', avgSpeed: 'Vitesse moyenne',
+      },
+      recovered: {
+        banner: 'Suivi GPS interrompu retrouvé', bannerOpen: 'Décider', title: 'Trajet GPS interrompu',
+        body: 'L’application a été fermée avant la fin de ce trajet. Le suivi n’a pas continué pendant ce temps : aucune position n’a été enregistrée après la dernière ci-dessous.',
+        lastSeen: 'Dernière position : {{when}}', resume: 'Reprendre le suivi',
+        resumeHint: 'En reprenant, vous autorisez à nouveau le suivi GPS au premier plan. La période où l’application était fermée n’est pas comptée : un nouveau segment démarre à la reprise.',
+        finish: 'Terminer avec ce qui est enregistré',
+        failed: { denied: 'Autorisation refusée : le suivi n’a pas repris. Le trajet récupéré est conservé.', blocked: 'Autorisation bloquée : activez la position dans les réglages. Le trajet récupéré est conservé.', error: 'Localisation indisponible : le suivi n’a pas repris. Le trajet récupéré est conservé.' },
       },
       mapNote: 'Tracé GPS (sans fond de carte)', mapStart: 'Départ', mapEnd: 'Arrivée', mapCurrent: 'Position actuelle', mapGap: 'Interruption',
       banner: 'Suivi GPS actif', bannerOpen: 'Ouvrir', bannerReview: 'Trajet suivi non enregistré', bannerResume: 'Reprendre',
